@@ -101,6 +101,8 @@ The gated demo project case studies and their before/after pairs still reference
 
 `published` in `lib/site.ts` gates content that exists in the repo but isn't ready to show. `published.projects` keeps the demo portfolio dark: no nav item, no footer links, no sitemap entries, `/projects` renders a noindexed coming-soon page and the detail slugs 404. `published.testimonials` keeps the client notes off the home page until there are real clients behind them. Flip a flag to `true` and every surface comes back on its own — nothing is deleted. Same rule as the unset CSLB number: nothing unverified renders.
 
+The team roster carries the same idea one row at a time: `hidden: true` on a member in `content/team.ts` keeps their entry and portrait in the repo while dropping them from the home marquee and `/about#team`. The filter runs once where the roster is exported, so no component knows about it; delete the flag to put the member back in place.
+
 ## Placeholders awaiting client data
 
 - The CSLB license number (footer renders it only once set; the schema graph picks it up as an identifier the same way)
