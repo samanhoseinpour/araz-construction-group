@@ -38,7 +38,8 @@ export async function encodePhoto(
       .resize({ width: size, height: size, fit: "inside", withoutEnlargement: true })
       .flatten({ background: "#fff" })
       .keepIccProfile()
-      .avif({ quality, effort: 4 })
+      // 4, the default, takes four times the work for files 3% smaller.
+      .avif({ quality, effort: 3 })
       .toBuffer({ resolveWithObject: true });
 
   try {

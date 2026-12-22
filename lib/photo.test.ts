@@ -31,6 +31,23 @@ test("fits the size limit, narrower when it has to be", async () => {
   assert.equal(narrower.width, 1360);
 });
 
+/** Processor time, so that other work on the computer doesn't count. */
+async function cost(work: () => Promise<unknown>) {
+  const start = process.cpuUsage();
+  await work();
+  const { user, system } = process.cpuUsage(start);
+  return user + system;
+}
+
+test("takes less work than two slow, thorough tries", async () => {
+  const photo = await house(3000);
+  const thorough = await cost(() =>
+    sharp(photo).resize(1600).avif({ quality: 48, effort: 4 }).toBuffer(),
+  );
+  const all = await cost(() => encodePhoto(photo));
+  assert.ok(all < 2 * thorough, `${(all / thorough).toFixed(1)} times`);
+});
+
 test("refuses a photo that can't fit", async () => {
   assert.deepEqual(await encodePhoto(await house(3000), 70_000), {
     refused: "tooDetailed",
