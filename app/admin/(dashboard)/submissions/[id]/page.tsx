@@ -30,7 +30,7 @@ export default async function SubmissionPage({
 
   return (
     <>
-      {submission.status === "new" && <MarkReadOnOpen id={submission.id} />}
+      <MarkReadOnOpen id={submission.id} isNew={submission.status === "new"} />
       <SubmissionDetail submission={submission} adjacent={adjacent} />
     </>
   );

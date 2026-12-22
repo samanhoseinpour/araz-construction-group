@@ -7,14 +7,16 @@ import { setSubmissionStatus } from "@/app/admin/(dashboard)/submissions/actions
 
 /**
  * Marks a new submission read once, from an effect. Never during server
- * render: Link prefetch would mark rows read from hover.
+ * render: Link prefetch would mark rows read from hover. Only the status the
+ * page opened with counts, so Not spam and Mark as unread stay New.
  */
-export function MarkReadOnOpen({ id }: { id: string }) {
+export function MarkReadOnOpen({ id, isNew }: { id: string; isNew: boolean }) {
   const router = useRouter();
-  const fired = useRef(false);
+  const opened = useRef(false);
   useEffect(() => {
-    if (fired.current) return;
-    fired.current = true;
+    if (opened.current) return;
+    opened.current = true;
+    if (!isNew) return;
     setSubmissionStatus(id, "read")
       .then(() => {
         // This view rendered before the flip, so the sidebar badge and tab
@@ -22,6 +24,6 @@ export function MarkReadOnOpen({ id }: { id: string }) {
         router.refresh();
       })
       .catch((error) => console.error("[admin] Mark-read failed:", error));
-  }, [id, router]);
+  }, [id, isNew, router]);
   return null;
 }
