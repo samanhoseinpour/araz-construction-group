@@ -1,5 +1,6 @@
 "use client";
 
+import type { ErrorInfo } from "next/error";
 import { useEffect } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -7,14 +8,8 @@ import { adminError } from "@/content/admin";
 
 export default function DashboardError({
   error,
-  unstable_retry,
-}: {
-  error: Error & { digest?: string };
-  // Same convention as app/error.tsx: Next 16.2 prefers unstable_retry over
-  // the older `reset` prop — it re-renders the failed segment on the server
-  // rather than only resetting client state.
-  unstable_retry: () => void;
-}) {
+  retry,
+}: ErrorInfo) {
   useEffect(() => {
     console.error("[admin]", error);
   }, [error]);
@@ -26,7 +21,7 @@ export default function DashboardError({
       <Button
         variant="outline"
         className="mt-8"
-        onClick={() => unstable_retry()}
+        onClick={() => retry()}
       >
         {adminError.retry}
       </Button>

@@ -1,5 +1,6 @@
 "use client";
 
+import type { ErrorInfo } from "next/error";
 import { useEffect } from "react";
 
 import { Container } from "@/components/layout/container";
@@ -8,14 +9,10 @@ import { Button } from "@/components/ui/button";
 
 export default function Error({
   error,
-  // Next.js 16.2 prefers unstable_retry over the older `reset` prop — it
-  // re-renders the failed segment on the server rather than only resetting
-  // the client boundary.
-  unstable_retry,
-}: {
-  error: Error & { digest?: string };
-  unstable_retry: () => void;
-}) {
+  // Renders the failed part again on the server; `reset` only clears the
+  // boundary. ErrorInfo is Next's own type, so a rename fails the type check.
+  retry,
+}: ErrorInfo & { error: Error & { digest?: string } }) {
   useEffect(() => {
     console.error(error);
   }, [error]);
@@ -37,7 +34,7 @@ export default function Error({
             </p>
           )}
           <div className="mt-10">
-            <Button size="xl" onClick={() => unstable_retry()}>
+            <Button size="xl" onClick={() => retry()}>
               Try again
             </Button>
           </div>
