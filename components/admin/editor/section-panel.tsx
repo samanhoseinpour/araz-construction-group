@@ -43,7 +43,12 @@ const TYPES = Object.entries(sectionDefs).filter(
   ([type]) => type !== "heading",
 ) as [SectionType, { label: string; hint: string }][];
 
-const rowId = (id: string) => `section-${id}`;
+/** The button that opens a section's form. */
+export const rowId = (id: string) => `section-${id}`;
+
+/** What each section is called, numbered where a page has two of a kind. */
+export const sectionNames = (sections: Section[]) =>
+  numbered(sections.map(({ type }) => kit[type]?.label ?? copy.unknown));
 
 /** The page's sections in order. The open one shows its form. */
 export function SectionPanel({
@@ -57,9 +62,7 @@ export function SectionPanel({
   onOpen: (id: string | null) => void;
   onChange: (sections: Section[]) => void;
 }) {
-  const names = numbered(
-    sections.map(({ type }) => kit[type]?.label ?? copy.unknown),
-  );
+  const names = sectionNames(sections);
 
   /** Shows the section that is new in the list. */
   function grow(next: Section[]) {
@@ -178,7 +181,7 @@ function SectionRow({
           id={rowId(id)}
           aria-expanded={open}
           onClick={onToggle}
-          className="flex min-w-0 flex-1 scroll-mt-16 cursor-pointer items-center gap-2 rounded-sm py-3 text-left text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring lg:scroll-mt-12"
+          className="flex min-w-0 flex-1 scroll-mt-28 cursor-pointer items-center gap-2 rounded-sm py-3 text-left text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring lg:scroll-mt-12"
         >
           <span className="shrink-0 font-medium">{name}</span>{" "}
           {hidden && <Badge variant="outline">{copy.hidden}</Badge>}{" "}

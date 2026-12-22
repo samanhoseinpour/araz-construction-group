@@ -3,7 +3,7 @@
 import { revalidatePath, revalidateTag } from "next/cache";
 import { z } from "zod";
 
-import { adminPages } from "@/content/admin";
+import { adminAddress, adminPages } from "@/content/admin";
 import { startPage } from "@/content/page-starters";
 import { requireAdmin } from "@/lib/admin-guard";
 import { addressProblem, type PageStart } from "@/lib/cms/address";
@@ -11,17 +11,22 @@ import type { SaveResult } from "@/lib/cms/autosave";
 import { getCheckContext } from "@/lib/cms/check-context";
 import { CONTENT_TAG } from "@/lib/cms/reader";
 import {
+  checkPage,
   cleanText,
   linksIn,
   pageAt,
+  type PageRecord,
   pageTitle,
   parseDraft,
+  type Problem,
   readRecord,
 } from "@/lib/cms/record";
 import { sectionDefs } from "@/lib/cms/sections";
 import {
   createDoc,
   getDoc,
+  getVersion,
+  publishDoc,
   readPublished,
   restoreDoc,
   saveDraft,
@@ -89,7 +94,31 @@ export async function createPage(
   return { id };
 }
 
-/** Saves the draft, unless another window did since revision `rev`. */
+/** Replaces the draft, unless another window did since revision `rev`. */
+async function replaceDraft(
+  id: string,
+  rev: number,
+  record: PageRecord,
+  by: string,
+): Promise<SaveResult> {
+  // No revalidatePath: it would send the whole editor back with every save.
+  const saved = await saveDraft({
+    id,
+    rev: z.number().int().parse(rev),
+    record,
+    by,
+  });
+  if (saved !== null) return { ok: true, rev: saved };
+  const doc = await getDoc(id);
+  if (!doc || doc.deletedAt) return { ok: false, reason: "deleted" };
+  return {
+    ok: false,
+    reason: "changed",
+    rev: doc.draftRev,
+    by: doc.updatedBy,
+  };
+}
+
 export async function savePage(
   id: string,
   rev: number,
@@ -99,22 +128,79 @@ export async function savePage(
   const own = uuidSchema.parse(id);
   const draft = parseDraft(record);
   if (!draft) return { ok: false, reason: "invalid" };
-  // No revalidatePath: it would send the whole editor back with every save.
-  const saved = await saveDraft({
-    id: own,
-    rev: z.number().int().parse(rev),
-    record: draft,
-    by: user.name,
-  });
-  if (saved !== null) return { ok: true, rev: saved };
+  return replaceDraft(own, rev, draft, user.name);
+}
+
+/** The draft becomes what visitors see again. */
+export async function discardChanges(
+  id: string,
+  rev: number,
+): Promise<SaveResult> {
+  const { user } = await requireAdmin();
+  const own = uuidSchema.parse(id);
+  const live = (await getDoc(own))?.published;
+  if (!live) return { ok: false, reason: "invalid" };
+  // As it is, so that afterwards nothing is left to publish.
+  return replaceDraft(own, rev, live as PageRecord, user.name);
+}
+
+/** An earlier version becomes the draft. The page keeps its present address. */
+export async function bringBack(
+  id: string,
+  versionId: string,
+  rev: number,
+): Promise<SaveResult> {
+  const { user } = await requireAdmin();
+  const own = uuidSchema.parse(id);
+  const [doc, version] = await Promise.all([
+    getDoc(own),
+    getVersion(own, uuidSchema.parse(versionId)),
+  ]);
+  if (!doc || !version) return { ok: false, reason: "invalid" };
+  const { path } = readRecord(doc.draft);
+  return replaceDraft(own, rev, { ...readRecord(version), path }, user.name);
+}
+
+export type PublishResult =
+  | {
+      ok: true;
+      path: string;
+      previous: string | null;
+      /** Stands in the page's HTML once visitors get this version. */
+      mark: string;
+      /** Worth a look, such as links to pages that aren't live yet. */
+      notes: Problem[];
+    }
+  | { ok: false; reason: "changed" }
+  | { ok: false; reason: "problems"; problems: Problem[] };
+
+/** Puts the saved draft online, or says what is missing. It checks the draft
+ * in the database, never one that the browser sends. */
+export async function publishPage(
+  id: string,
+  rev: number,
+): Promise<PublishResult> {
+  const { user } = await requireAdmin();
+  const own = uuidSchema.parse(id);
   const doc = await getDoc(own);
-  if (!doc || doc.deletedAt) return { ok: false, reason: "deleted" };
-  return {
-    ok: false,
-    reason: "changed",
-    rev: doc.draftRev,
-    by: doc.updatedBy,
-  };
+  if (!doc || doc.deletedAt || doc.draftRev !== rev)
+    return { ok: false, reason: "changed" };
+  const { problems, notes } = checkPage(
+    readRecord(doc.draft),
+    await getCheckContext(own),
+  );
+  if (problems.length) return { ok: false, reason: "problems", problems };
+
+  const live = await publishDoc({ id: own, rev, by: user.name.slice(0, 80) });
+  if (!live) return { ok: false, reason: "changed" };
+  if (live === "taken") {
+    const problem = { section: null, field: "path", message: adminAddress.taken };
+    return { ok: false, reason: "problems", problems: [problem] };
+  }
+  // No revalidatePath either: the editor would jump to its top. It asks for
+  // fresh data itself.
+  revalidateTag(CONTENT_TAG, "max");
+  return { ok: true, ...live, notes };
 }
 
 /** The live pages with a link to this one, to warn before it goes away. */

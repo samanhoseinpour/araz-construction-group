@@ -14,6 +14,8 @@ export type SaveState =
   | "invalid"
   | "deleted";
 
+export type Autosave = ReturnType<typeof createAutosave<PageRecord>>;
+
 /** Saves a second after the last change, one save at a time. */
 export function createAutosave<T>(options: {
   rev: number;

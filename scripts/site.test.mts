@@ -14,6 +14,7 @@ import {
   createDoc,
   getDoc,
   listDocs,
+  listVersions,
   publishDoc,
   saveDraft,
 } from "../lib/db/content";
@@ -596,6 +597,212 @@ test("every form opens, and every control in it has its own name", async () => {
     if (open !== "page") words.push("Add section");
     for (const word of words) assert.ok(html.includes(word), word);
   }
+});
+
+const draftOf = async (id: string) => readRecord((await getDoc(id))!.draft);
+/** Presses Publish. Without a revision, on the draft as it is now. */
+const goLive = async (id: string, rev?: number) =>
+  site.act(
+    "publishPage",
+    `/admin/edit/${id}`,
+    id,
+    rev ?? (await getDoc(id))!.draftRev,
+  );
+/** Saves a changed draft the way the editor does. */
+async function edit(id: string, change: (record: PageRecord) => PageRecord) {
+  const { draftRev } = (await getDoc(id))!;
+  const answer = await save(id, draftRev, change(await draftOf(id)));
+  assert.equal(answer.ok, true);
+}
+let tustin: string;
+
+test("an unfinished page is refused with a list, and stays private", async () => {
+  const path = "/services/energy-infrastructure/empty";
+  const answer = await goLive(ids[path]);
+  assert.equal(answer.reason, "problems");
+  assert.ok(answer.problems.length > 1);
+  for (const { field, message } of answer.problems) assert.ok(field && message);
+  assert.equal((await getDoc(ids[path]))!.published, null);
+  assert.equal((await site.get(path)).status, 404);
+});
+
+test("a new page goes live, also when its address was visited before", async () => {
+  assert.equal((await site.get("/areas/tustin")).status, 404);
+  const record = page("/areas/tustin", "FIRST WORDS");
+  record.sections.push(newSection("contact"));
+  Object.assign(record.sections[2].props, {
+    link: { label: "Go", href: "/areas/soon" },
+  });
+  tustin = await createDoc({ record, by: "Someone Else" });
+
+  const { ok, path, previous, mark, notes } = await goLive(tustin);
+  assert.deepEqual([ok, path, previous], [true, "/areas/tustin", null]);
+  assert.match(notes[0].message, /\/areas\/soon isn't live/);
+  await eventually(
+    "/areas/tustin",
+    ({ status, html }) => status === 200 && html.includes(mark),
+  );
+  await eventually("/sitemap.xml", ({ html }) => /areas\/tustin</.test(html));
+  assert.equal((await listVersions(tustin))[0].by, "Test Editor");
+});
+
+test("a rename forwards the old address, and renaming back leaves no loop", async () => {
+  const rename = async (path: string) => {
+    await edit(tustin, (record) => ({ ...record, path }));
+    return goLive(tustin);
+  };
+  const forwards = (from: string, to: string) =>
+    eventually(
+      from,
+      ({ status, location }) => status === 308 && location!.endsWith(to),
+    );
+  const opens = (path: string) =>
+    eventually(path, ({ status }) => status === 200);
+
+  assert.equal((await rename("/areas/tustin-ca")).previous, "/areas/tustin");
+  await opens("/areas/tustin-ca");
+  await forwards("/areas/tustin", "/areas/tustin-ca");
+  assert.equal((await rename("/areas/tustin")).previous, "/areas/tustin-ca");
+  await opens("/areas/tustin");
+  await forwards("/areas/tustin-ca", "/areas/tustin");
+});
+
+test("a taken address is explained", async () => {
+  const record = page("/areas/quiet", "Clash");
+  const answer = await goLive(await createDoc({ record, by: "Test Editor" }));
+  assert.deepEqual(
+    answer.problems.map(({ field }: { field: string }) => field),
+    ["path"],
+  );
+});
+
+test("an old window can't publish", async () => {
+  const before = await getDoc(tustin);
+  assert.deepEqual(await goLive(tustin, 1), { ok: false, reason: "changed" });
+  assert.deepEqual(await getDoc(tustin), before);
+});
+
+test("the page he just published survives a database failure", async () => {
+  await edit(tustin, (record) => ({
+    ...record,
+    seo: { ...record.seo, description: "Published just before." },
+  }));
+  assert.equal((await goLive(tustin)).ok, true);
+  site.dropDatabase();
+  try {
+    for (let visit = 0; visit < 4; visit++)
+      assert.equal((await site.get("/areas/tustin")).status, 200);
+    // Rebuilt without the new version, so it may only stay for a moment.
+    await eventually("/areas/tustin", ({ headers }) =>
+      /s-maxage=30\b/.test(headers.get("cache-control")!),
+    );
+  } finally {
+    site.restoreDatabase();
+  }
+});
+
+test("publishing one page rebuilds the others byte for byte", async () => {
+  // Vercel counts a rebuilt page only when it differs from the saved one.
+  const fresh = async () => {
+    for (let i = 0; i < 20; i++) {
+      const { headers, html } = await site.get("/areas/quiet");
+      if (headers.get("x-nextjs-cache") === "HIT") return html;
+      await new Promise((again) => setTimeout(again, 100));
+    }
+    assert.fail("no fresh copy");
+  };
+  const before = await fresh();
+  assert.equal((await goLive(tustin)).ok, true);
+  const { headers } = await site.get("/areas/quiet");
+  assert.equal(headers.get("x-nextjs-cache"), "STALE", "it gets rebuilt");
+  assert.ok((await fresh()) === before, "the rebuilt page differs");
+});
+
+test("discard and history bring the right words back, as drafts", async () => {
+  const say = (words: string) =>
+    edit(tustin, (record) => {
+      Object.assign(record.sections[1].props, { statement: words });
+      return record;
+    });
+  const preview = async (query = "") =>
+    (await site.get(`/preview/${tustin}${query}`, "editor")).html;
+  const swap = async (name: string, ...args: unknown[]) => {
+    const { draftRev } = (await getDoc(tustin))!;
+    const url = `/admin/edit/${tustin}`;
+    return site.act(name, url, tustin, ...args, draftRev);
+  };
+  await say("LIVE WORDS");
+  await goLive(tustin);
+  await say("NEW WORDS");
+  assert.match(await preview(), /NEW WORDS/);
+
+  assert.equal((await swap("discardChanges")).ok, true);
+  const { draft, published } = (await getDoc(tustin))!;
+  assert.deepEqual(draft, published, "nothing is left to publish");
+  assert.match(await preview(), /LIVE WORDS/);
+
+  const versions = await listVersions(tustin);
+  const first = versions.at(-1)!.id;
+  assert.match(await preview(`?version=${first}`), /FIRST WORDS/);
+  assert.match(await preview(), /LIVE WORDS/, "looking changes nothing");
+  for (const bad of ["1", randomUUID()])
+    assert.equal(
+      (await site.get(`/preview/${tustin}?version=${bad}`, "editor")).status,
+      404,
+      bad,
+    );
+
+  assert.equal((await swap("bringBack", first)).ok, true);
+  assert.match(await preview(), /FIRST WORDS/);
+  await eventually("/areas/tustin", ({ html }) => /LIVE WORDS/.test(html));
+  // This version was published under another address, which stays history.
+  assert.equal((await swap("bringBack", versions.at(-2)!.id)).ok, true);
+  assert.equal((await draftOf(tustin)).path, "/areas/tustin");
+
+  const url = `/admin/edit/${tustin}`;
+  for (const [name, ...args] of [["discardChanges"], ["bringBack", first]]) {
+    const answer = await site.act(name, url, tustin, ...args, 1);
+    assert.equal(answer.reason, "changed", `${name} from an old window`);
+  }
+  const foreign = await swap("bringBack", randomUUID());
+  assert.deepEqual(foreign, { ok: false, reason: "invalid" });
+});
+
+test("signed-out people can't publish", async () => {
+  const before = await getDoc(tustin);
+  const [{ id: version }] = await listVersions(tustin);
+  for (const [name, ...args] of [
+    ["publishPage", before!.draftRev],
+    ["discardChanges", before!.draftRev],
+    ["bringBack", version, before!.draftRev],
+  ] as [string, ...unknown[]][])
+    for (const as of visitors)
+      assert.equal(
+        await site.actSignedOut(as, name, `/admin/edit/${tustin}`, tustin, ...args),
+        "/admin/login;push",
+        `${name} ${as}`,
+      );
+  assert.deepEqual(await getDoc(tustin), before);
+  for (const as of visitors) {
+    const old = await site.get(`/preview/${tustin}?version=${version}`, as);
+    assert.equal(old.status, 307, as);
+  }
+});
+
+test("Publish and History are on the page", async () => {
+  const open = async (id: string, query = "") =>
+    (await site.get(`/admin/edit/${id}${query}`, "editor")).html;
+  for (const words of ["Publish", "History", "Discard changes"])
+    assert.ok((await open(tustin)).includes(words), words);
+  const draft = await open(ids["/services/energy-infrastructure/empty"]);
+  assert.ok(!draft.includes("Discard changes"), "nothing live to go back to");
+
+  const history = await open(tustin, "?section=history");
+  const count = (await listVersions(tustin)).length;
+  assert.equal(history.match(/Bring back as draft/g)?.length, count);
+  assert.match(history.replaceAll("<!-- -->", ""), /by Test Editor/);
+  assert.deepEqual(unnamedControls(history), []);
+  assert.deepEqual(repeated(history), []);
 });
 
 /** Sends a file the way the Photos page does. */

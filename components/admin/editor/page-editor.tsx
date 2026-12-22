@@ -4,6 +4,7 @@ import { ChevronLeft } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 
 import { savePage } from "@/app/admin/(dashboard)/pages/actions";
 import {
@@ -12,8 +13,13 @@ import {
   type EditorTools,
   type Removal,
 } from "@/components/admin/editor/editor-context";
+import {
+  HistoryPanel,
+  type Version,
+} from "@/components/admin/editor/history-panel";
 import { PreviewFrame } from "@/components/admin/editor/preview-frame";
-import { SectionPanel } from "@/components/admin/editor/section-panel";
+import { PublishPanel } from "@/components/admin/editor/publish-panel";
+import { rowId, SectionPanel } from "@/components/admin/editor/section-panel";
 import { SettingsPanel } from "@/components/admin/editor/settings-panel";
 import {
   AlertDialog,
@@ -36,17 +42,21 @@ import {
 import {
   type PageRecord,
   pageTitle,
+  type Problem,
   withSections,
 } from "@/lib/cms/record";
 import { rememberPlace } from "@/lib/cms/return-to";
 import { cn } from "@/lib/utils";
 
 const copy = adminEditor;
+const TABS = ["sections", "page", "history"] as const;
 
 export function PageEditor({
   id,
   rev,
   record: loaded,
+  live: loadedLive,
+  versions,
   section,
   photos,
   photosReady,
@@ -56,7 +66,11 @@ export function PageEditor({
   id: string;
   rev: number;
   record: PageRecord;
-  /** From the address: a section's id, or "page" for the page settings. */
+  /** What visitors see: the address, and the draft revision it matches, 0 if
+   * the draft moved on. Null while the page isn't live. */
+  live: { path: string; rev: number } | null;
+  versions: Version[];
+  /** From the address: a section's id, "page" or "history". */
   section?: string;
   photos: LibraryPhoto[];
   photosReady: boolean;
@@ -69,11 +83,15 @@ export function PageEditor({
     state: "saved",
   });
   const [savedRev, setSavedRev] = useState(rev);
+  const [live, setLive] = useState(loadedLive);
   const [open, setOpen] = useState(
-    section === "page" || loaded.sections.some(({ id }) => id === section)
+    section === "page" ||
+      section === "history" ||
+      loaded.sections.some(({ id }) => id === section)
       ? (section ?? null)
       : null,
   );
+  const tab = open === "page" || open === "history" ? open : "sections";
   const [library, setLibrary] = useState(photos);
   const [removal, setRemoval] = useState<Removal>();
   const [asking, setAsking] = useState(false);
@@ -110,14 +128,26 @@ export function PageEditor({
     );
   }
 
-  const bringBack = useEffectEvent(() => {
+  function goTo({ section, field }: Problem) {
+    // Right away, so that the field is there to go to.
+    flushSync(() => openPart(section ?? (field === "sections" ? null : "page")));
+    const spot =
+      controlOf(`field-${section ?? "page"}-${field}`) ??
+      document.getElementById(section ? rowId(section) : "add-section");
+    for (let at = spot?.closest("details"); at; at = at.parentElement?.closest("details"))
+      at.open = true;
+    spot?.focus({ preventScroll: true });
+    spot?.scrollIntoView({ block: "center" });
+  }
+
+  const restoreKept = useEffectEvent(() => {
     const mine = pickUp(keptText(id), loaded);
     if (!mine) return keepText(id, null);
     setRecord(mine.record);
     auto.restore(mine.record, mine.rev);
   });
   useEffect(() => {
-    const timer = setTimeout(() => bringBack());
+    const timer = setTimeout(() => restoreKept());
     return () => clearTimeout(timer);
   }, []);
 
@@ -173,7 +203,7 @@ export function PageEditor({
   return (
     <main className="flex flex-1 flex-col lg:h-svh lg:flex-none">
       <div className="sticky top-0 z-30 border-b border-border bg-background">
-        <div className="flex h-16 items-center gap-3 px-4 md:px-6">
+        <div className="flex flex-wrap items-center gap-x-3 px-4 pt-3 md:px-6">
           <Button
             variant="ghost"
             size="sm"
@@ -196,6 +226,16 @@ export function PageEditor({
           <Button variant="outline" size="sm" onClick={preview}>
             {copy.preview}
           </Button>
+          <PublishPanel
+            id={id}
+            auto={auto}
+            live={live && live.path}
+            changed={unsaved || live?.rev !== savedRev}
+            sections={record.sections}
+            onLive={(path, rev) => setLive({ path, rev })}
+            onGoTo={goTo}
+            onLoadOther={loadOther}
+          />
         </div>
         {(saving.state === "changed" ||
           saving.state === "invalid" ||
@@ -233,29 +273,35 @@ export function PageEditor({
               aria-label={copy.tabs.label}
               className="flex h-12 gap-5 border-b border-border bg-background px-4 md:px-6 lg:sticky lg:top-0 lg:z-10"
             >
-              {(["sections", "page"] as const).map((tab) => {
-                const active = (open === "page") === (tab === "page");
-                return (
-                  <button
-                    key={tab}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => openPart(tab === "page" ? "page" : null)}
-                    className={cn(
-                      "-mb-px cursor-pointer border-b-2 text-sm transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                      active
-                        ? "border-foreground font-medium"
-                        : "border-transparent text-muted-foreground hover:text-foreground",
-                    )}
-                  >
-                    {copy.tabs[tab]}
-                  </button>
-                );
-              })}
+              {TABS.map((name) => (
+                <button
+                  key={name}
+                  type="button"
+                  aria-pressed={name === tab}
+                  onClick={() => openPart(name === "sections" ? null : name)}
+                  className={cn(
+                    "-mb-px cursor-pointer border-b-2 text-sm transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    name === tab
+                      ? "border-foreground font-medium"
+                      : "border-transparent text-muted-foreground hover:text-foreground",
+                  )}
+                >
+                  {copy.tabs[name]}
+                </button>
+              ))}
             </div>
-            {open === "page" ? (
+            {tab === "page" && (
               <SettingsPanel record={record} onChange={change} />
-            ) : (
+            )}
+            {tab === "history" && (
+              <HistoryPanel
+                id={id}
+                auto={auto}
+                versions={versions}
+                onReplaced={loadOther}
+              />
+            )}
+            {tab === "sections" && (
               <SectionPanel
                 sections={record.sections}
                 open={open}
@@ -268,7 +314,7 @@ export function PageEditor({
         <PreviewFrame
           src={`/preview/${id}`}
           version={savedRev}
-          show={open === "page" ? null : open}
+          show={tab === "sections" ? open : null}
           onPick={openPart}
           className="h-[80svh] lg:h-auto"
         />
@@ -315,6 +361,21 @@ export function PageEditor({
         </AlertDialogContent>
       </AlertDialog>
     </main>
+  );
+}
+
+/** The control for a field. A photo and a link have more than one: then the
+ * first that is still empty, or else the link's address. */
+function controlOf(id: string): HTMLElement | null {
+  const whole = document.getElementById(id);
+  if (!(whole instanceof HTMLFieldSetElement)) return whole;
+  const texts = whole.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>(
+    ["alt", "label", "href"].map((end) => `[id="${id}-${end}"]`).join(),
+  );
+  return (
+    Array.from(texts).find(({ value }) => !value.trim()) ??
+    document.getElementById(`${id}-href`) ??
+    whole
   );
 }
 

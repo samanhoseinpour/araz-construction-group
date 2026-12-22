@@ -493,6 +493,41 @@ export const adminEditor = {
     label: "What to edit",
     sections: "Sections",
     page: "Page settings",
+    history: "History",
+  },
+  publish: {
+    button: "Publish",
+    busy: "Publishing",
+    slow: "Published. It can take a minute to show.",
+    view: "View live page",
+    problems:
+      "Not published yet. Each line takes you to the place that needs something:",
+    live: "Published. Some links won't work until the pages they go to are live too:",
+    unsaved:
+      "Not published, because your last change isn't saved yet. Try again when it says Draft saved.",
+    changed: "Not published, because this page was changed in another window.",
+    hide: "Hide this message",
+    where: { page: "Page settings", sections: "Sections" },
+    discard: {
+      button: "Discard changes",
+      title: "Discard your changes?",
+      body: "The draft goes back to what visitors see now. There is no undo.",
+    },
+  },
+  replace: {
+    changed:
+      "This page was changed in another window. Reload it, then try again.",
+  },
+  history: {
+    lead: "The page as it was each time it was published. Bringing one back changes your draft, not the live page.",
+    empty:
+      "Nothing here yet. Each time you publish, the page is kept here as it was.",
+    version: "Version",
+    by: "by",
+    look: "Look at it",
+    back: "Bring back as draft",
+    confirm: "Bring back",
+    body: "It replaces the draft you have now, and there is no undo. Visitors see no difference until you publish.",
   },
   section: {
     add: "Add section",

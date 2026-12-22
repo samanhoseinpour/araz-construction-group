@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 
+import { formatFull } from "@/components/admin/dates";
 import { PageEditor } from "@/components/admin/editor/page-editor";
 import { faqTopics } from "@/content/faq";
 import { services } from "@/content/services";
@@ -8,7 +9,7 @@ import { sitePhotos } from "@/content/site-photos";
 import { requireAdmin } from "@/lib/admin-guard";
 import { getCheckContext } from "@/lib/cms/check-context";
 import { readRecord } from "@/lib/cms/record";
-import { getDoc } from "@/lib/db/content";
+import { getDoc, listVersions } from "@/lib/db/content";
 import { listPhotos } from "@/lib/db/media";
 import { storeReady } from "@/lib/media-store";
 import { uuidSchema } from "@/lib/validation";
@@ -28,17 +29,35 @@ export default async function EditPage({
   if (!doc) notFound();
   if (doc.deletedAt) redirect("/admin/pages?view=deleted");
 
-  const [{ addresses }, uploaded, { section }] = await Promise.all([
+  const [{ addresses }, uploaded, versions, { section }] = await Promise.all([
     getCheckContext(doc.id),
     listPhotos(),
+    listVersions(doc.id),
     searchParams,
   ]);
+  const { key, draft, draftRev, published } = doc;
 
   return (
     <PageEditor
       id={doc.id}
-      rev={doc.draftRev}
-      record={readRecord(doc.draft)}
+      rev={draftRev}
+      record={readRecord(draft)}
+      live={
+        key === null
+          ? null
+          : {
+              path: key,
+              rev:
+                JSON.stringify(draft) === JSON.stringify(published)
+                  ? draftRev
+                  : 0,
+            }
+      }
+      versions={versions.map(({ id, by, at }) => ({
+        id,
+        by,
+        at: formatFull(at),
+      }))}
       section={typeof section === "string" ? section : undefined}
       photos={[
         ...uploaded.map(({ file, alt, blurData, width }) => ({

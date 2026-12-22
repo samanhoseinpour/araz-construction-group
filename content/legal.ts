@@ -52,7 +52,7 @@ export const privacyPolicy: LegalDoc = {
       heading: "The admin sign-in",
       paragraphs: [
         "This site has a private admin area used by the people who run the company to read enquiries and edit the site's pages. Signing in there sets a cookie strictly for authentication, and it applies only to those sign-ins. Visiting the public site still sets no cookies.",
-        "While someone edits a page there, words that aren't saved yet also stay in that browser tab, and they are cleared once they are saved.",
+        "While someone edits a page there, words that aren't saved yet also stay in that browser tab, and they are cleared once they are saved. Every published version of a page is kept, with its date and the name of the person who published it.",
         "Sign-in attempts are rate-limited the same way the contact form is: what the database briefly holds is a keyed one-way code derived from the network address, never the address itself.",
       ],
     },
