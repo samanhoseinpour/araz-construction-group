@@ -60,20 +60,24 @@ export function addressProblem(
   return null;
 }
 
+/** Lowercase words and hyphens, for addresses and file names. */
+export function slugOf(text: string, max: number): string {
+  return text
+    .normalize("NFKD")
+    .replace(/\p{M}/gu, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .slice(0, max)
+    .replace(/^-+|-+$/g, "");
+}
+
 export function suggestAddress(
   title: string,
   start: PageStart,
   context: AddressContext & { division?: string },
 ): string {
   const { division = "" } = context;
-  const slug =
-    title
-      .normalize("NFKD")
-      .replace(/\p{M}/gu, "")
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "-")
-      .slice(0, 60)
-      .replace(/^-+|-+$/g, "") || "page";
+  const slug = slugOf(title, 60) || "page";
   let parent = "";
   if (start === "city") parent = "/areas";
   else if (start === "service" && context.divisions.includes(division))

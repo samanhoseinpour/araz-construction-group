@@ -77,7 +77,7 @@ const storedSection = placedSchema(sectionDefs, "read", extras);
  * pages leave behind. The joiners \u200c and \u200d stay: Persian text and
  * most emoji need them.
  */
-function cleanText(text: string): string {
+export function cleanText(text: string): string {
   return text
     .replace(/\r\n?|[\u000b\u2028\u2029]/g, "\n")
     .replace(/\t/g, " ")
