@@ -723,7 +723,7 @@ export const adminProblems = {
   photo: "choose a photo.",
   photoAlt: "describe what the photo shows.",
   linkWords: "write the words people click.",
-  link: "use a page on this site, a full web address, an email address or a phone number.",
+  link: "use a page on this site, an https web address, an email address or a ten-digit phone number.",
   linkInText: "a link in this text won't work. Check where it goes.",
   video: "paste the link of a YouTube or Vimeo video.",
   list: "add at least one.",

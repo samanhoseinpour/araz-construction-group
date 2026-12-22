@@ -24,10 +24,12 @@ export function cleanLink(typed: string): string | null {
   if (mail) return `mailto:${mail[1]}`;
 
   const bare = /^[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}(?=[/?#]|$)/i.test(text);
-  if (!bare && !/^https:/i.test(text)) return null;
+  // An address with a port of its own rarely answers on https as well.
+  const web = text.replace(/^http:\/\/(?![^/]*:)/i, "https://");
+  if (!bare && !/^https:/i.test(web)) return null;
   let url: URL;
   try {
-    url = new URL(bare ? `https://${text}` : text);
+    url = new URL(bare ? `https://${text}` : web);
   } catch {
     return null;
   }

@@ -10,7 +10,9 @@ test("turns what people type into a working link", () => {
     ["#steps", "#steps"],
     [" example.com ", "https://example.com/"],
     ["www.example.com/x", "https://www.example.com/x"],
+    ["http://example.com/a?b=c#d", "https://example.com/a?b=c#d"],
     [`${site.url}/about`, "/about"],
+    [`${site.url.replace("https:", "http:")}/about`, "/about"],
     [new URL(site.url).hostname, "/"],
     ["office@example.com", "mailto:office@example.com"],
     ["(213) 555-0100", "tel:+12135550100"],
@@ -32,7 +34,9 @@ test("refuses anything that could run or leave quietly", () => {
     "/\\evil.example",
     "/\t/evil.example",
     `${site.url}//evil.example`,
-    "http://example.com",
+    "http:javascript:alert(1)",
+    "http://example.com:8080/x",
+    "http://user\\@evil.example",
   ])
     assert.equal(cleanLink(bad), null, JSON.stringify(bad));
 });
