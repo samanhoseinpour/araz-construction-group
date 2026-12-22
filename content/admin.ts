@@ -347,6 +347,17 @@ export const adminPalette = {
   toggleTheme: "Toggle light or dark",
 } as const;
 
+/** Why a page can't have the address someone typed. */
+export const adminAddress = {
+  shape:
+    "Use small letters, numbers and hyphens, in one to three parts, like /areas/irvine.",
+  reserved: "The site already uses that address. Try another one.",
+  taken: "Another live page already has that address.",
+  divisionLevel:
+    "Addresses right below /services belong to the divisions. Put the page one level lower, like /services/energy-infrastructure/ev-charging.",
+  noDivision: "There is no division at that address, so nothing can sit below it.",
+} as const;
+
 export const adminExport = {
   // CSV column headers, mirroring adminSubmission.fields where one exists.
   columns: {
