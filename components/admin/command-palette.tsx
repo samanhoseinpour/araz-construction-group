@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  BookOpen,
   CircleAlert,
   Files,
   Images,
@@ -55,6 +56,7 @@ const NAV_ICONS: Record<string, typeof Inbox> = {
   "/admin/submissions": Inbox,
   "/admin/pages": Files,
   "/admin/photos": Images,
+  "/admin/guide": BookOpen,
   "/admin/settings": Settings,
 };
 

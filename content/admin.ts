@@ -17,6 +17,7 @@ export const adminNav = {
       items: [
         { label: "Pages", href: "/admin/pages" },
         { label: "Photos", href: "/admin/photos" },
+        { label: "Guide", href: "/admin/guide" },
       ],
     },
     {
@@ -659,6 +660,61 @@ export const adminPhotos = {
   },
   nowInUse: "A page uses that photo now, so it was kept.",
   error: "That didn't work. Try again.",
+} as const;
+
+/** How to do the main tasks. Takes its words from the buttons it names. */
+export const adminGuide = {
+  title: "Guide",
+  lead: "How to run the website from here. Words in bold are written on the buttons and tabs you need.",
+  parts: [
+    {
+      title: "Make a page",
+      text: `1. Open **${adminPages.title}** in the menu and press **${adminPages.new.title}**.
+2. Choose what to start with. For a service page, choose its division too.
+3. Type the title. The address follows it until you change it.
+4. Press **${adminPages.new.submit}**. The editor opens. Nobody else sees the page until you publish it.
+
+Give every city page something that is only true for that city, such as work you did there. Pages that only swap the name of the city can hurt the site on Google.`,
+    },
+    {
+      title: "Change words and photos",
+      text: `1. Open **${adminPages.title}** and press **${adminPages.edit}** beside the page.
+2. Press a section in the list, or click it in the preview. Its form opens.
+3. Type your changes. They save by themselves. Wait for "${adminEditor.status.saved}" at the top before you close the window.
+4. Press **${adminEditor.section.add}** to put a new section below the open one. The arrows move a section. Open one to find **${adminEditor.item.duplicate}**, **${adminEditor.section.hide}** and **${adminEditor.item.remove}**.
+5. Open **${adminEditor.tabs.page}** for the address, the words Google shows, and **${adminEditor.page.noindex}**.`,
+    },
+    {
+      title: "Add photos",
+      text: `1. Open **${adminPhotos.title}** in the menu and choose files under **${adminPhotos.upload.label}**.
+2. Describe what each photo shows and press **${adminPhotos.description.save}**.
+3. In the editor, press **${adminEditor.photo.choose}** or **${adminEditor.photo.change}** and pick the photo by its description.
+
+Add photos from your computer yourself. The Claude extension isn't reliable at sending files. Once a photo is here, the extension can pick it by its description.`,
+    },
+    {
+      title: "Publish",
+      text: `1. In the editor, press **${adminEditor.preview}** to see the draft as a page of its own. Only people who can sign in here can open it.
+2. Press **${adminEditor.publish.button}**. If something is missing, a list says what. Press a line to go to that field, fill it in, and publish again.
+3. When the top says "${adminPages.status.live}", press **${adminEditor.publish.view}** to check the page.`,
+    },
+    {
+      title: "Go back",
+      text: `To drop what you changed since you last published, press **${adminEditor.publish.discard.button}** in the editor.
+
+To return to an older version:
+
+1. Open **${adminEditor.tabs.history}** in the editor and press **${adminEditor.history.look}** to see a version.
+2. Press **${adminEditor.history.back}**. It replaces the draft you have now.
+3. Press **${adminEditor.publish.button}** to put it online. Visitors see no difference until then.`,
+    },
+    {
+      title: "Take a page offline or delete it",
+      text: `1. Open **${adminPages.title}** and press the three dots beside the page.
+2. Press **${adminPages.offline}** to close the page to visitors and keep it as a draft, or **${adminPages.del}** to move it to the **${adminPages.tabs.deleted}** tab. **${adminPages.restore}** brings it back from there as a draft.
+3. If the page was live, you can choose another page under "${adminPages.forward.label}". Anyone who opens the old address lands on that one.`,
+    },
+  ],
 } as const;
 
 /** What still keeps a page from going live. The field's name comes first. */

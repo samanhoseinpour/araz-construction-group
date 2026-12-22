@@ -384,7 +384,7 @@ const visitors = ["nobody", "forged"] as const;
 
 test("signed-out visitors reach none of the page tools", async () => {
   const id = ids["/areas/temp"];
-  for (const path of ["/admin/pages", "/admin/pages/new"])
+  for (const path of ["/admin/pages", "/admin/pages/new", "/admin/guide"])
     for (const as of visitors)
       assert.equal((await site.get(path, as)).status, 307, `${path} ${as}`);
 
@@ -515,11 +515,25 @@ test("an empty page previews with labelled gaps", async () => {
 });
 
 test("every control has a name", async () => {
-  for (const path of ["/admin/pages", "/admin/pages/new", "/admin/photos"]) {
+  for (const path of [
+    "/admin/pages",
+    "/admin/pages/new",
+    "/admin/photos",
+    "/admin/guide",
+  ]) {
     const { status, html } = await site.get(path, "editor");
     assert.equal(status, 200, path);
     assert.deepEqual(unnamedControls(html), [], path);
   }
+});
+
+test("the guide is in the menu and shows its steps with the button words", async () => {
+  const { html } = await site.get("/admin/guide", "editor");
+  const text = html.replace(/<script[\s\S]*?<\/script>/g, "");
+  assert.match(text, /<a[^>]*href="\/admin\/guide"/);
+  assert.match(text, /<ol[^>]*>[\s\S]*?<strong[^>]*>New page<\/strong>/);
+  assert.match(text, /<strong[^>]*>Publish<\/strong>/);
+  assert.doesNotMatch(text, /\*\*/);
 });
 
 const save = (id: string, rev: number, record: unknown) =>
