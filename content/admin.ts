@@ -358,6 +358,25 @@ export const adminAddress = {
   noDivision: "There is no division at that address, so nothing can sit below it.",
 } as const;
 
+/** What still keeps a page from going live. The field's name comes first. */
+export const adminProblems = {
+  empty: "fill this in.",
+  photo: "choose a photo.",
+  photoAlt: "describe what the photo shows.",
+  linkWords: "write the words people click.",
+  link: "use a page on this site, a full web address, an email address or a phone number.",
+  linkInText: "a link in this text won't work. Check where it goes.",
+  video: "paste the link of a YouTube or Vimeo video.",
+  list: "add at least one.",
+  section: "This section is empty. Add something to it, or hide it.",
+  sections: "Add at least one section below the page heading.",
+  anchor: "Jump link name: use small letters, numbers and hyphens.",
+  anchorTaken: "Jump link name: another section already has this one.",
+  seoTitle: "Title for Google: fill this in.",
+  seoDescription: "Description for Google: write a sentence or two.",
+  notLive: "isn't live, so this link won't work yet.",
+} as const;
+
 export const adminExport = {
   // CSV column headers, mirroring adminSubmission.fields where one exists.
   columns: {
