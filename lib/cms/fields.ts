@@ -1,12 +1,8 @@
 import { z } from "zod";
 
-export type Photo = {
-  src: string;
-  alt: string;
-  blurData?: string;
-  /** The side that stays in view when the frame crops the photo. */
-  side?: "center" | "top" | "bottom" | "left" | "right";
-};
+import type { SiteImage } from "@/content/images";
+
+export type Photo = SiteImage;
 export type LinkValue = { label: string; href: string };
 
 type Common = {

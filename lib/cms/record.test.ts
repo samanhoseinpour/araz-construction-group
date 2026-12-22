@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
+import { blurProps, photoProps } from "../../content/blur";
 import { faqTopics } from "../../content/faq";
+import { siteImages } from "../../content/images";
 import { startPage } from "../../content/page-starters";
 import { emptyProps } from "./fields";
 import {
@@ -259,4 +261,51 @@ test("every question has an id of its own", () => {
   const ids = faqTopics.flatMap(({ faqs }) => faqs.map((faq) => faq.id));
   assert.ok(ids.every((id) => /^[a-z]+(-[a-z]+)*$/.test(id ?? "")));
   assert.equal(new Set(ids).size, ids.length);
+});
+
+test("a half-typed link or video doesn't make its section vanish", () => {
+  const page = startPage({ start: "blank", title: "T", path: "/t" });
+  page.sections.push(
+    {
+      id: "cta1",
+      type: "contact",
+      props: {
+        ...emptyProps(sectionDefs.contact.fields),
+        link: { label: "Call", href: "htt" },
+      },
+    },
+    {
+      id: "cols",
+      type: "columns",
+      props: {
+        ...emptyProps(sectionDefs.columns.fields),
+        column1: [
+          {
+            id: "vid1",
+            type: "video",
+            props: { url: "https://youtu.be/dQw4", title: "", cover: null },
+          },
+        ],
+      },
+    },
+  );
+  const [contact, columns] = fillForPreview(page).sections.slice(-2);
+  const { link } = contact.props as SectionProps<"contact">;
+  assert.deepEqual(link, { label: "Call", href: "#main" });
+  const [video] = (columns.props as SectionProps<"columns">).column1;
+  assert.match((video.props as { url: string }).url, /0{11}$/);
+});
+
+test("a photo keeps its own blur and side", () => {
+  const blurData = "data:image/jpeg;base64,AA==";
+  assert.deepEqual(
+    photoProps({ src: "/media/a-11111111.avif", alt: "", blurData, side: "top" }),
+    {
+      placeholder: "blur",
+      blurDataURL: blurData,
+      style: { objectPosition: "top" },
+    },
+  );
+  const { src } = siteImages.contactCta;
+  assert.deepEqual(photoProps({ src, alt: "" }), blurProps(src));
 });

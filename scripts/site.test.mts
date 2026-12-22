@@ -1,8 +1,12 @@
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 
+import { faqTopics } from "../content/faq";
 import { newSection, startPage } from "../content/page-starters";
+import { newId } from "../lib/cms/edit";
+import { emptyValue, type Field, type Fields } from "../lib/cms/fields";
 import type { PageRecord } from "../lib/cms/record";
+import { type Section, sectionDefs } from "../lib/cms/sections";
 import { createDoc, publishDoc, saveDraft } from "../lib/db/content";
 import { startTestSite, type TestSite } from "./test-site";
 
@@ -19,6 +23,95 @@ function page(path: string, title: string, noindex = false): PageRecord {
     noindex,
   };
   return { path, seo, sections: [sections[0], statement] };
+}
+
+const photo = "/images/home/home-ev-truck-charging-depot.avif";
+
+/** With one item per list the optional fields stay empty. */
+function sample(field: Field, words: string, items: number): unknown {
+  if (field.optional && items === 1) return emptyValue(field);
+  switch (field.kind) {
+    case "photo":
+      return { src: photo, alt: words, side: "left" };
+    case "link":
+      return { label: words, href: "/contact" };
+    case "video":
+      return "https://youtu.be/dQw4w9WgXcQ";
+    case "choice":
+      return emptyValue(field);
+    case "picks":
+      return field.from === "questions"
+        ? [faqTopics[0].faqs[0].id]
+        : ["energy-infrastructure"];
+    case "list":
+      return Array(items).fill(samples(field.item, words, items));
+    case "blocks":
+      return Object.entries(field.of).map(([type, { fields }]) => ({
+        id: newId(),
+        type,
+        props: samples(fields, words, items),
+      }));
+    default:
+      return words;
+  }
+}
+
+function samples(fields: Fields, words: string, items: number) {
+  return Object.fromEntries(
+    Object.entries(fields).map(([name, field]) => [
+      name,
+      sample(field, words, items),
+    ]),
+  );
+}
+
+/** Every section there is, and the columns in every layout. */
+function everySection(path: string, items: number): PageRecord {
+  const place = (type: string, more = {}) => {
+    const { fields } = sectionDefs[type as Section["type"]];
+    const props = { ...samples(fields, `sample ${type}`, items), ...more };
+    return { id: newId(), type, props } as Section;
+  };
+  const layouts = Object.keys(sectionDefs.columns.fields.layout.options);
+  return {
+    ...page(path, "Check"),
+    sections: [
+      ...Object.keys(sectionDefs).map((type) => place(type)),
+      ...layouts.map((layout) => place("columns", { layout, tone: "dark" })),
+    ],
+  };
+}
+
+/** The one page whose texts are typed the way people and attackers type. */
+function typedPage(): PageRecord {
+  const columns = newSection("columns");
+  const button = { label: "Go", href: "javascript:alert(2)" };
+  Object.assign(columns.props, {
+    column1: [
+      {
+        id: newId(),
+        type: "text",
+        props: {
+          body: "## Big\none\ntwo **b** [ok](/about) [bad](javascript:alert(1)) <img src=x onerror=alert(1)> ![p](/x.png)\n- first\n- second",
+        },
+      },
+      { id: newId(), type: "button", props: { link: button, style: "solid" } },
+    ],
+  });
+  const intro = newSection("intro");
+  Object.assign(intro.props, {
+    ...samples(sectionDefs.intro.fields, "sample", 1),
+    body: "Para one.\n\n\nPara two.",
+    link: { label: "Call us", href: "(818) 555-0100" },
+  });
+  const questions = newSection("questions");
+  Object.assign(questions.props, {
+    heading: "Questions",
+    own: [{ question: "Why?", answer: "Answer one.\nAnswer two." }],
+  });
+  const record = page("/check/text", "Text");
+  intro.anchor = "about-us";
+  return { ...record, sections: [record.sections[0], columns, intro, questions] };
 }
 
 async function publish(record: PageRecord): Promise<string> {
@@ -38,6 +131,9 @@ before(async () => {
       await publish(
         page("/services/energy-infrastructure/ev-charging", "EV charging"),
       );
+      await publish(everySection("/check/full", 3));
+      await publish(everySection("/check/one", 1));
+      await publish(typedPage());
       const secret = page("/areas/secret", "Secret");
       await createDoc({ record: secret, by: "Test Editor" });
     },
@@ -138,6 +234,54 @@ test("the share card is an image", async () => {
   const { status, headers } = await site.get("/og/areas/irvine-ca");
   assert.equal(status, 200);
   assert.equal(headers.get("content-type"), "image/png");
+});
+
+test("every section draws, whatever the list lengths", async () => {
+  for (const path of ["/check/full", "/check/one"]) {
+    const { status, html } = await site.get(path);
+    assert.equal(status, 200, path);
+    assert.equal(html.match(/<h1/g)?.length, 1);
+    for (const type of Object.keys(sectionDefs))
+      assert.match(html, new RegExp(`sample ${type}`), `${path} ${type}`);
+    assert.doesNotMatch(html, /<h[2-6][^>]*>\s*<\/h/, "no empty headings");
+    // Every photo keeps the side he chose, whichever section shows it.
+    const photos = html.match(/<img[^>]+alt="sample [^>]+>/g)!;
+    assert.ok(photos.length > 10);
+    for (const img of photos) assert.match(img, /object-position:left/);
+  }
+});
+
+test("typed text allows only what it should", async () => {
+  const { html } = await site.get("/check/text");
+  assert.match(html, /<h3[^>]*>Big<\/h3>/);
+  assert.match(
+    html,
+    /<p[^>]*>one<\/p>\s*<p[^>]*>two <strong[^>]*>b<\/strong>/,
+  );
+  assert.match(html, /href="\/about"/);
+  assert.match(html, /<li>\s*<p>first<\/p>\s*<\/li>/);
+  assert.doesNotMatch(html, /javascript:|<img[^>]+(onerror|x\.png)/i);
+});
+
+test("a new line starts a new paragraph in every text", async () => {
+  const { html } = await site.get("/check/text");
+  assert.match(html, /<p[^>]*>Para one\.<\/p><p[^>]*>Para two\.<\/p>/);
+  assert.match(html, /whitespace-pre-line[^]*Answer one\.\n\nAnswer two\./);
+});
+
+test("a phone number works as a link and an anchor can be linked to", async () => {
+  const { html } = await site.get("/check/text");
+  assert.match(html, /href="tel:\+18185550100"/);
+  assert.match(html, /<div[^>]* id="about-us"|<div id="about-us"/);
+});
+
+test("videos load nothing until someone presses play", async () => {
+  const { html } = await site.get("/check/full");
+  assert.doesNotMatch(
+    html.replace(/<script[^]*?<\/script>/g, ""),
+    /<iframe|(src|href)="[^"]*(youtube|vimeo|ytimg)/i,
+  );
+  assert.match(html, /aria-label="Play /);
 });
 
 test("pages stay up while the database is away", async () => {

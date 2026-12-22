@@ -45,6 +45,7 @@ export const privacyPolicy: LegalDoc = {
       paragraphs: [
         "A form submission is saved in a database we control and, unless it looks like spam, sent to our inbox by email through our delivery provider, Resend, with your address set as the reply-to. The stored copy exists so an enquiry is never lost if the email doesn't go through. It holds exactly what the form asked for, plus when it arrived, whether it was marked as spam, and whether our notification email went out. No network address, no browser details. There is no automatic expiry: the record stays until someone here deletes it by hand, and we delete it outright if you ask.",
         "The site is hosted on Vercel, which keeps the standard server logs any host keeps. Pages, photographs, and fonts are all served through the site itself, so your browser makes no requests to third-party trackers or font services.",
+        "If a page has a video, nothing loads from YouTube or Vimeo until you press play. From then on your browser talks to them directly, and their own privacy policies apply.",
       ],
     },
     {

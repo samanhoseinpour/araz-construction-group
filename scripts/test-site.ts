@@ -23,61 +23,70 @@ export type TestSite = Awaited<ReturnType<typeof startTestSite>>;
 /** Builds the real site on a test database, starts it and signs in. */
 export async function startTestSite({ seed }: { seed(): Promise<void> }) {
   const db = await startTestDb({ migrations: "drizzle" });
-  const admin = await addTestAdmin(db.pg);
   const mediaDir = await mkdtemp(join(tmpdir(), "test-media-"));
-  const port = await freePort();
-  const base = `http://127.0.0.1:${port}`;
-  const env = {
-    ...process.env,
-    ...testEnv({ endpoint: db.endpoint, base, mediaDir }),
-  };
+  let server: ChildProcess | undefined;
+  async function stop() {
+    server?.kill();
+    await db.close();
+    await rm(mediaDir, { recursive: true });
+  }
 
-  // The tests use the site's own queries, against the same database.
-  process.env.DATABASE_URL = env.DATABASE_URL;
-  neonConfig.fetchEndpoint = () => db.endpoint;
-  await seed();
+  try {
+    const admin = await addTestAdmin(db.pg);
+    const port = await freePort();
+    const base = `http://127.0.0.1:${port}`;
+    const env = {
+      ...process.env,
+      ...testEnv({ endpoint: db.endpoint, base, mediaDir }),
+    };
 
-  await build(env);
-  const server = spawn(
-    process.execPath,
-    [NEXT, "start", "-p", `${port}`, "-H", "127.0.0.1"],
-    { env, stdio: ["ignore", "ignore", "inherit"] },
-  );
-  await untilUp(base, server);
+    // The tests use the site's own queries, against the same database.
+    process.env.DATABASE_URL = env.DATABASE_URL;
+    neonConfig.fetchEndpoint = () => db.endpoint;
+    await seed();
 
-  const cookies: Record<Visitor, string> = {
-    nobody: "",
-    forged: "better-auth.session_token=forged.forged",
-    editor: await signIn(base, admin),
-  };
+    await build(env);
+    server = spawn(
+      process.execPath,
+      [NEXT, "start", "-p", `${port}`, "-H", "127.0.0.1"],
+      { env, stdio: ["ignore", "ignore", "inherit"] },
+    );
+    await untilUp(base, server);
 
-  return {
-    base,
-    mediaDir,
-    async get(path: string, as: Visitor = "nobody") {
-      const response = await fetch(base + path, {
-        redirect: "manual",
-        headers: { cookie: cookies[as] },
-      });
-      return {
-        status: response.status,
-        location: response.headers.get("location"),
-        headers: response.headers,
-        html: await response.text(),
-      };
-    },
-    dropDatabase() {
-      db.away = true;
-    },
-    restoreDatabase() {
-      db.away = false;
-    },
-    async stop() {
-      server.kill();
-      await db.close();
-      await rm(mediaDir, { recursive: true });
-    },
-  };
+    const cookies: Record<Visitor, string> = {
+      nobody: "",
+      forged: "better-auth.session_token=forged.forged",
+      editor: await signIn(base, admin),
+    };
+
+    return {
+      base,
+      mediaDir,
+      stop,
+      async get(path: string, as: Visitor = "nobody") {
+        const response = await fetch(base + path, {
+          redirect: "manual",
+          headers: { cookie: cookies[as] },
+        });
+        return {
+          status: response.status,
+          location: response.headers.get("location"),
+          headers: response.headers,
+          html: await response.text(),
+        };
+      },
+      dropDatabase() {
+        db.away = true;
+      },
+      restoreDatabase() {
+        db.away = false;
+      },
+    };
+  } catch (error) {
+    // Whatever stays open would keep the test run from ever ending.
+    await stop();
+    throw error;
+  }
 }
 
 async function freePort(): Promise<number> {

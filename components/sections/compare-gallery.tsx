@@ -1,5 +1,5 @@
-import { CompareSlider } from "@/components/sections/compare-slider";
-import { blurProps } from "@/content/blur";
+import { LazyCompare } from "@/components/sections/lazy-interactive";
+import { photoProps } from "@/content/blur";
 import type { ComparePair } from "@/content/projects";
 
 /**
@@ -7,26 +7,29 @@ import type { ComparePair } from "@/content/projects";
  * with an odd pair count the first frame takes the full row, so the set reads
  * as one wide comparison plus pairs.
  */
-export function CompareGallery({ pairs }: { pairs: ComparePair[] }) {
+export function CompareGallery({
+  heading = "Before / after",
+  pairs,
+}: {
+  heading?: string;
+  pairs: ComparePair[];
+}) {
   const oddCount = pairs.length % 2 === 1;
 
   return (
     <div>
-      <h2 className="text-eyebrow text-muted-foreground">Before / after</h2>
+      <h2 className="text-eyebrow text-muted-foreground">{heading}</h2>
       <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
         {pairs.map((pair, i) => {
           const fullWidth = oddCount && i === 0;
 
           return (
-            <div
-              key={pair.before.src}
-              className={fullWidth ? "lg:col-span-2" : undefined}
-            >
-              <CompareSlider
+            <div key={i} className={fullWidth ? "lg:col-span-2" : undefined}>
+              <LazyCompare
                 before={pair.before}
                 after={pair.after}
-                beforeBlur={blurProps(pair.before.src)}
-                afterBlur={blurProps(pair.after.src)}
+                beforeBlur={photoProps(pair.before)}
+                afterBlur={photoProps(pair.after)}
                 label={pair.caption}
                 sizes={fullWidth ? "100vw" : "(min-width: 1024px) 50vw, 100vw"}
               />

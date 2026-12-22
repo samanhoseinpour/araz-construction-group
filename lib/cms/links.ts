@@ -1,5 +1,7 @@
 import { site } from "@/lib/site";
 
+import type { LinkValue } from "./fields";
+
 const ownHost = new URL(site.url).hostname;
 
 /** What someone typed as a link the site may store, or null when it may not. */
@@ -31,6 +33,12 @@ export function cleanLink(typed: string): string | null {
   }
   if (url.hostname.replace(/^www\./, "") !== ownHost) return url.href;
   return cleanLink(url.pathname + url.search + url.hash);
+}
+
+/** A link as visitors get it, or nothing while either half is missing. */
+export function shownLink(link: LinkValue): LinkValue | undefined {
+  const href = cleanLink(link.href);
+  return link.label.trim() && href ? { label: link.label, href } : undefined;
 }
 
 export type Video = {

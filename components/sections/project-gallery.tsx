@@ -1,8 +1,9 @@
-import { GalleryLightbox } from "@/components/sections/gallery-lightbox";
-import { blurProps } from "@/content/blur";
+import { LazyGallery } from "@/components/sections/lazy-interactive";
+import { photoProps } from "@/content/blur";
+import type { SiteImage } from "@/content/images";
 
 type ProjectGalleryProps = {
-  images: { src: string; alt: string }[];
+  images: SiteImage[];
 };
 
 /**
@@ -14,8 +15,12 @@ type ProjectGalleryProps = {
  */
 export function ProjectGallery({ images }: ProjectGalleryProps) {
   return (
-    <GalleryLightbox
-      images={images.map((image) => ({ ...image, blur: blurProps(image.src) }))}
+    <LazyGallery
+      images={images.map((image) => ({
+        src: image.src,
+        alt: image.alt,
+        blur: photoProps(image),
+      }))}
     />
   );
 }

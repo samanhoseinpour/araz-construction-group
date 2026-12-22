@@ -337,9 +337,14 @@ function fill(fields: Fields, props: Props): void {
       props[name] = value ?? { src: GREY, alt: gap };
     } else if (def.kind === "link") {
       const { label, href } = value as { label: string; href: string };
-      props[name] = { label: label || gap, href: href || "#main" };
+      props[name] = {
+        label: label.trim() || gap,
+        href: cleanLink(href) ?? "#main",
+      };
+    } else if (def.kind === "video") {
+      if (!parseVideo(value as string)) props[name] = "youtu.be/00000000000";
     } else if (!(value as string).trim()) {
-      props[name] = def.kind === "video" ? "youtu.be/00000000000" : gap;
+      props[name] = gap;
     }
   }
 }
