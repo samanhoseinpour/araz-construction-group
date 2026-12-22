@@ -235,7 +235,14 @@ const drawings: {
 };
 
 /** The body of a page made in the editor. */
-export function PageSections({ record }: { record: PageRecord }) {
+export function PageSections({
+  record,
+  preview = false,
+}: {
+  record: PageRecord;
+  /** Marks each section with its id, so the editor can find it. */
+  preview?: boolean;
+}) {
   return (
     // People paste long addresses and write long button texts, which these
     // components never had to hold. Both break instead of widening a phone.
@@ -243,7 +250,12 @@ export function PageSections({ record }: { record: PageRecord }) {
       {shownSections(record).map(({ id, type, props, anchor }) => {
         const Drawing = drawings[type] as (props: object) => ReactNode;
         return (
-          <div key={id} id={anchor || undefined} className="scroll-mt-16">
+          <div
+            key={id}
+            id={anchor || undefined}
+            className="scroll-mt-16"
+            {...(preview && { "data-section": id })}
+          >
             <Drawing {...props} />
           </div>
         );

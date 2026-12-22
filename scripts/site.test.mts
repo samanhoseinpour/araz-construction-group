@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
 import { after, before, test } from "node:test";
 
 import sharp from "sharp";
@@ -19,8 +20,8 @@ import {
 import { startTestSite, type TestSite, type Visitor } from "./test-site";
 
 let site: TestSite;
-/** Published pages that a test takes offline, by their address. */
-const live: Record<string, string> = {};
+/** The ids of pages that tests work on, by address. */
+const ids: Record<string, string> = {};
 
 /** A page with a heading, one line of text and a description. */
 function page(path: string, title: string, noindex = false): PageRecord {
@@ -145,7 +146,24 @@ before(async () => {
       await publish(everySection("/check/one", 1));
       await publish(typedPage());
       for (const path of ["/areas/temp", "/areas/temp2"])
-        live[path] = await publish(page(path, "Temp"));
+        ids[path] = await publish(page(path, "Temp"));
+      const edited = page("/areas/edited", "Edited");
+      ids["/areas/edited"] = await publish(edited);
+      await saveDraft({
+        id: ids["/areas/edited"],
+        rev: 1,
+        record: page("/areas/edited", "DRAFT WORDS"),
+        by: "Test Editor",
+      });
+      ids["/services/energy-infrastructure/empty"] = await createDoc({
+        record: startPage({
+          start: "service",
+          title: "Empty",
+          path: "/services/energy-infrastructure/empty",
+          division: "energy-infrastructure",
+        }),
+        by: "Test Editor",
+      });
       const linking = page("/areas/links", "Links");
       linking.sections.push(newSection("contact"));
       Object.assign(linking.sections[2].props, {
@@ -340,7 +358,7 @@ function unnamedControls(html: string): string[] {
 const visitors = ["nobody", "forged"] as const;
 
 test("signed-out visitors reach none of the page tools", async () => {
-  const id = live["/areas/temp"];
+  const id = ids["/areas/temp"];
   for (const path of ["/admin/pages", "/admin/pages/new"])
     for (const as of visitors)
       assert.equal((await site.get(path, as)).status, 307, `${path} ${as}`);
@@ -407,7 +425,7 @@ test("creates each kind of page, and refuses what can't work", async () => {
 test("the list shows pages by tab and by search", async () => {
   const shows = async (query: string, id: string) =>
     (await site.get(`/admin/pages${query}`, "editor")).html.includes(id);
-  const id = live["/areas/temp"];
+  const id = ids["/areas/temp"];
   assert.ok(await shows("", id));
   assert.ok(await shows("?view=live&q=TEMP", id));
   assert.ok(!(await shows("?view=drafts", id)));
@@ -416,7 +434,7 @@ test("the list shows pages by tab and by search", async () => {
 });
 
 test("going offline forwards visitors when asked, and only to a live page", async () => {
-  const id = live["/areas/temp"];
+  const id = ids["/areas/temp"];
   const offline = (to: string | null) =>
     site.act("unpublishPage", "/admin/pages", id, to);
   assert.deepEqual(await site.act("pagesLinkingTo", "/admin/pages", id), [
@@ -435,13 +453,40 @@ test("going offline forwards visitors when asked, and only to a live page", asyn
 });
 
 test("a deleted page is gone from the site and can come back as a draft", async () => {
-  const id = live["/areas/temp2"];
+  const id = ids["/areas/temp2"];
   const answer = await site.act("deletePage", "/admin/pages", id, null);
   assert.deepEqual(answer, { path: "/areas/temp2" });
   await eventually("/areas/temp2", ({ status }) => status === 404);
   await site.act("restorePage", "/admin/pages", id);
   assert.equal((await getDoc(id))!.deletedAt, null);
   assert.equal((await site.get("/areas/temp2")).status, 404);
+});
+
+test("the preview shows the draft to admins only, and Google never", async () => {
+  const id = ids["/areas/edited"];
+  const published = await site.get("/areas/edited");
+  assert.match(published.html, /What we do: Edited/);
+  assert.ok(!published.html.includes("DRAFT WORDS"), "the draft is public");
+  assert.ok(!published.html.includes("data-section"), "only the editor's");
+  for (const as of visitors)
+    assert.equal((await site.get(`/preview/${id}`, as)).status, 307, as);
+
+  const { status, html, headers } = await site.get(`/preview/${id}`, "editor");
+  assert.equal(status, 200);
+  assert.match(html, /What we do: DRAFT WORDS/);
+  assert.match(html, /data-section="[a-z0-9]+"/);
+  assert.match(html, /<header/, "inside the real site frame");
+  assert.equal(headers.get("x-frame-options"), "SAMEORIGIN");
+  assert.match(headers.get("x-robots-tag")!, /noindex/);
+  for (const bad of ["not-an-id", randomUUID()])
+    assert.equal((await site.get(`/preview/${bad}`, "editor")).status, 404, bad);
+});
+
+test("an empty page previews with labelled gaps", async () => {
+  const id = ids["/services/energy-infrastructure/empty"];
+  const { status, html } = await site.get(`/preview/${id}`, "editor");
+  assert.equal(status, 200);
+  assert.match(html, /\[Heading\]/);
 });
 
 test("every control has a name", async () => {
