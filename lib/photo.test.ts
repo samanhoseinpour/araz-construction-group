@@ -22,9 +22,13 @@ const house = (width: number) =>
 test("fits the size limit, narrower when it has to be", async () => {
   const photo = ok(await encodePhoto(await house(3000)));
   assert.ok(photo.bytes.length <= 153_600);
-  assert.ok(photo.width >= 1200 && photo.width < 1600, String(photo.width));
+  assert.equal(photo.width, 1600);
   assert.equal((await sharp(photo.bytes).metadata()).format, "heif");
   assert.match(photo.blurData, /^data:image\/jpeg;base64,[A-Za-z0-9+/=]{20,}$/);
+
+  const narrower = ok(await encodePhoto(await house(3000), 100_000));
+  assert.ok(narrower.bytes.length <= 100_000);
+  assert.equal(narrower.width, 1360);
 });
 
 test("refuses a photo that can't fit", async () => {
