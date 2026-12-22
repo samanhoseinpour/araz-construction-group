@@ -15,6 +15,7 @@ import {
   markDeliveryFailed,
 } from "@/lib/db/submissions";
 import { site } from "@/lib/site";
+import { looksLikeSpam } from "@/lib/spam";
 import {
   CONTACT_FIELDS,
   contactSchema,
@@ -79,12 +80,11 @@ export async function submitContact(
   // Minimum-fill trap: JS sets form_ts to elapsed ms since the page opened,
   // measured with performance.now() so nothing stale is baked into the
   // statically cached page. Under three seconds is bot pace for a seven-field
-  // form. An absent or malformed value must pass — the form works without JS
-  // and a human is never rejected for a field that does not exist.
+  // form, and no value at all means the page's script never ran. A visitor
+  // without JS looks the same as a script posting directly, so this only marks
+  // the enquiry to be held below; it never drops or rejects one.
   const pace = String(formData.get("form_ts") ?? "");
-  if (/^\d+$/.test(pace) && Number(pace) < 3_000) {
-    return SUCCESS;
-  }
+  const scripted = !/^\d+$/.test(pace) || Number(pace) < 3_000;
 
   const parsed = serverContactSchema.safeParse(values);
   if (!parsed.success) {
@@ -121,9 +121,10 @@ export async function submitContact(
   // Store first, send second: once the row exists the enquiry is safe and
   // visible in the admin inbox, so a delivery failure downgrades to a
   // delivery-status note instead of a lost lead.
+  const held = scripted || looksLikeSpam(parsed.data, serviceOptions.length);
   let submissionId: string | undefined;
   try {
-    submissionId = await insertSubmission(parsed.data);
+    submissionId = await insertSubmission(parsed.data, held ? "spam" : "new");
   } catch (error) {
     // Email-only degradation is reserved for a missing DATABASE_URL. Any
     // other insert failure is an outage: bounce with the values intact
@@ -138,6 +139,10 @@ export async function submitContact(
     }
     console.warn("[contact] Submission not stored:", error);
   }
+
+  // Held enquiries wait in the admin's Spam tab without an email. With no
+  // database there is nowhere to hold one, so the fallback below still sends.
+  if (held && submissionId) return SUCCESS;
 
   try {
     await deliverEnquiry({

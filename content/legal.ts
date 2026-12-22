@@ -16,7 +16,7 @@ export type LegalDoc = {
 export const privacyPolicy: LegalDoc = {
   slug: "privacy",
   title: "Privacy policy",
-  updated: "2026-08-07",
+  updated: "2026-12-22",
   intro:
     "This site is a brochure, not a platform. It collects almost nothing, and this page describes the little it does.",
   sections: [
@@ -37,12 +37,13 @@ export const privacyPolicy: LegalDoc = {
       paragraphs: [
         "We use what you send to answer your enquiry. That's the whole list. We don't sell it, rent it, add it to a marketing list, or share it beyond the delivery service that carries it to our inbox.",
         "To keep the form from being abused by scripts, submissions are rate-limited by network address. The address itself is never stored: what our database holds is a keyed one-way code derived from it, kept for about an hour while the limit applies and cleared when the next submission comes through. It is never attached to your enquiry.",
+        "We also check each message for the usual signs of spam: a form filled in by a script, every project type ticked at once, our own web address in the message or the sender's email, or the wording of a sales pitch. A message that looks like spam is saved with the others but isn't emailed to us. If a script fills in a field that people can't see, the message is discarded instead. The check runs on this site, and nothing is passed to an outside filter.",
       ],
     },
     {
       heading: "Where it lives",
       paragraphs: [
-        "A form submission is saved in a database we control and sent to our inbox by email through our delivery provider, Resend, with your address set as the reply-to. The stored copy exists so an enquiry is never lost if the email doesn't go through. It holds exactly what the form asked for, plus when it arrived and whether our notification email went out. No network address, no browser details. There is no automatic expiry: the record stays until someone here deletes it by hand, and we delete it outright if you ask.",
+        "A form submission is saved in a database we control and, unless it looks like spam, sent to our inbox by email through our delivery provider, Resend, with your address set as the reply-to. The stored copy exists so an enquiry is never lost if the email doesn't go through. It holds exactly what the form asked for, plus when it arrived, whether it was marked as spam, and whether our notification email went out. No network address, no browser details. There is no automatic expiry: the record stays until someone here deletes it by hand, and we delete it outright if you ask.",
         "The site is hosted on Vercel, which keeps the standard server logs any host keeps. Pages, photographs, and fonts are all served through the site itself, so your browser makes no requests to third-party trackers or font services.",
       ],
     },

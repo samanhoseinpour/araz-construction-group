@@ -74,7 +74,10 @@ export async function consumeRateLimit(
   return result.rows.length > 0 ? "ok" : "limited";
 }
 
-export async function insertSubmission(data: NewEnquiry): Promise<string> {
+export async function insertSubmission(
+  data: NewEnquiry,
+  status: "new" | "spam",
+): Promise<string> {
   const [row] = await getDb()
     .insert(submissions)
     .values({
@@ -85,6 +88,7 @@ export async function insertSubmission(data: NewEnquiry): Promise<string> {
       services: data.services?.length ? data.services : null,
       stage: data.stage || null,
       message: data.message || null,
+      status,
     })
     .returning({ id: submissions.id });
   return row.id;
