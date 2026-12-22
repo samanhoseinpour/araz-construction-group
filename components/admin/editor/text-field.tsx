@@ -93,8 +93,9 @@ export function TextField({
     value,
     maxLength: max,
     "aria-describedby": describedBy(id, hint),
+    // maxLength stops people only. The Claude extension fills fields by script.
     onChange: (event: { target: { value: string } }) =>
-      onChange(event.target.value),
+      onChange(event.target.value.slice(0, max)),
     onBlur,
   };
   // The browser cuts a text that is too long without a word about it.

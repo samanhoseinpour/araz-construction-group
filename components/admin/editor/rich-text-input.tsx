@@ -140,7 +140,7 @@ export function RichTextInput({
         value={value}
         maxLength={max}
         aria-describedby={describedBy(id, hint)}
-        onChange={(event) => onChange(event.target.value)}
+        onChange={(event) => onChange(event.target.value.slice(0, max))}
         className="max-h-[60svh] min-h-32"
       />
     </FieldFrame>

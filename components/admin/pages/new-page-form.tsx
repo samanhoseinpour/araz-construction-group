@@ -210,7 +210,8 @@ export function NewPageForm({
           id={`${id}-title`}
           value={title}
           maxLength={120}
-          onChange={(event) => setTypedTitle(event.target.value)}
+          // See TextField: a script can fill in more than maxLength.
+          onChange={(event) => setTypedTitle(event.target.value.slice(0, 120))}
           aria-describedby={describedBy("title")}
           autoComplete="off"
         />,

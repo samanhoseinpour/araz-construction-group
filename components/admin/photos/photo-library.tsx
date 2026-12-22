@@ -243,7 +243,8 @@ function UploadedRow({
               id={`${id}-alt`}
               value={alt}
               maxLength={300}
-              onChange={(event) => setAlt(event.target.value)}
+              // See TextField: a script can fill in more than maxLength.
+              onChange={(event) => setAlt(event.target.value.slice(0, 300))}
               onBlur={save}
             />
             <Button type="submit" variant="outline">
