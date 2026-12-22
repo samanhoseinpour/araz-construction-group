@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { PageHeader } from "@/components/sections/page-header";
 import { SitemapDirectory } from "@/components/sections/sitemap-directory";
 import { getSitemapGroups, sitemapHeader } from "@/content/sitemap";
+import { getAddedPages } from "@/lib/cms/reader";
 import { breadcrumbNode, JsonLd, webPageNode } from "@/lib/seo";
 
 export const metadata: Metadata = {
@@ -11,7 +12,9 @@ export const metadata: Metadata = {
   alternates: { canonical: "/sitemap" },
 };
 
-export default function SitemapPage() {
+export const revalidate = 3600;
+
+export default async function SitemapPage() {
   return (
     <>
       <JsonLd
@@ -33,7 +36,7 @@ export default function SitemapPage() {
         title={sitemapHeader.title}
         lead={sitemapHeader.lead}
       />
-      <SitemapDirectory groups={getSitemapGroups()} />
+      <SitemapDirectory groups={getSitemapGroups(await getAddedPages())} />
     </>
   );
 }

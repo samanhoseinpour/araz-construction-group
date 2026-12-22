@@ -1,3 +1,5 @@
+import { pageKind } from "@/lib/cms/address";
+import type { AddedPage } from "@/lib/cms/reader";
 import { published } from "@/lib/site";
 
 import { accessibilityStatement, privacyPolicy, termsOfUse } from "./legal";
@@ -22,11 +24,22 @@ export const sitemapHeader = {
   lead: "Every page on the site in one place, from the main pages down to the fine print.",
 };
 
+const numbered = (
+  pages: readonly { href: string; title: string }[],
+): SitemapEntry[] =>
+  pages.map(({ href, title }, i) => ({
+    href,
+    index: String(i + 1).padStart(2, "0"),
+    title,
+  }));
+
 /**
  * Lean projection of the site tree for the /sitemap directory. Only live
  * routes belong here, and /styleguide stays internal.
  */
-export function getSitemapGroups(): SitemapGroup[] {
+export function getSitemapGroups(
+  added: readonly AddedPage[] = [],
+): SitemapGroup[] {
   // Indices are derived, not hand-numbered, so gated entries (Projects while
   // unpublished) never leave a gap in the count.
   const pages = [
@@ -39,13 +52,13 @@ export function getSitemapGroups(): SitemapGroup[] {
     { href: "/contact", title: "Contact" },
   ];
 
+  const ofKind = (kind: ReturnType<typeof pageKind>) =>
+    numbered(added.filter(({ href }) => pageKind(href) === kind));
+
   const groups: SitemapGroup[] = [
     {
       label: "Pages",
-      entries: pages.map((page, i) => ({
-        ...page,
-        index: String(i + 1).padStart(2, "0"),
-      })),
+      entries: numbered(pages),
     },
     {
       label: "Projects",
@@ -63,6 +76,9 @@ export function getSitemapGroups(): SitemapGroup[] {
         title: service.title,
       })),
     },
+    { label: "Service pages", entries: ofKind("service") },
+    { label: "Areas", entries: ofKind("area") },
+    { label: "More pages", entries: ofKind("page") },
     {
       // /licenses stays unlisted here, as everywhere, until the real CSLB
       // number lands — see the README route notes.
@@ -75,7 +91,7 @@ export function getSitemapGroups(): SitemapGroup[] {
     },
   ];
 
-  // Groups that gate down to nothing (Projects while unpublished) drop out
+  // Groups with nothing in them (Projects while unpublished) drop out
   // rather than rendering a heading over an empty list.
   return groups.filter((group) => group.entries.length > 0);
 }

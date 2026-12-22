@@ -31,6 +31,22 @@ const nextConfig: NextConfig = {
       permanent: true,
     }));
   },
+  async rewrites() {
+    return {
+      beforeFiles: [],
+      // Bots probe for thousands of files like /wp-login.php. No page can have
+      // such an address, so they share one 404; otherwise the route that
+      // serves editor pages would save a copy of its own for each.
+      afterFiles: [
+        {
+          source:
+            "/:path((?!api/|admin/|media/|preview/|og/|_next/|_vercel/).*[^a-z0-9/-].*)",
+          destination: "/not-here",
+        },
+      ],
+      fallback: [],
+    };
+  },
   images: {
     // Required from Next.js 16: an unrestricted quality list would let anyone
     // ask the optimizer for arbitrary renditions.

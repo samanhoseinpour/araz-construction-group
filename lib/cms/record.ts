@@ -12,7 +12,7 @@ import {
   shownFields,
 } from "./fields";
 import { cleanLink, parseVideo } from "./links";
-import { type Section, sectionDefs } from "./sections";
+import { type Section, sectionDefs, type SectionProps } from "./sections";
 
 export type PageRecord = {
   path: string;
@@ -123,6 +123,12 @@ export function readRecord(stored: unknown): PageRecord {
       props: emptyProps(sectionDefs.heading.fields),
     });
   return { ...record, sections };
+}
+
+/** What a page is called everywhere but on Google: its main heading. */
+export function pageTitle({ sections, seo }: PageRecord): string {
+  const { title } = sections[0].props as SectionProps<"heading">;
+  return title.trim() || seo.title;
 }
 
 /** Sections a visitor gets to see, without types from a later release. */

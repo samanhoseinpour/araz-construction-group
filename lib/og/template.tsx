@@ -81,7 +81,8 @@ export async function brandCard({
           <div
             style={{
               display: "flex",
-              fontSize: 76,
+              // Page titles can run to 120 characters; at 76 those overflow.
+              fontSize: title.length > 70 ? 56 : 76,
               fontWeight: 600,
               lineHeight: 1.05,
               letterSpacing: "-0.025em",

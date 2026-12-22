@@ -1,8 +1,9 @@
 import { Container } from "@/components/layout/container";
 import { Section } from "@/components/layout/section";
+import { cn } from "@/lib/utils";
 
 type PageHeaderProps = {
-  eyebrow: string;
+  eyebrow?: string;
   title: React.ReactNode;
   lead?: string;
 };
@@ -12,8 +13,15 @@ export function PageHeader({ eyebrow, title, lead }: PageHeaderProps) {
   return (
     <Section size="sm" className="border-b border-border">
       <Container>
-        <p className="text-eyebrow text-muted-foreground">{eyebrow}</p>
-        <h1 className="mt-6 max-w-4xl text-display-2 text-balance">
+        {eyebrow && (
+          <p className="text-eyebrow text-muted-foreground">{eyebrow}</p>
+        )}
+        <h1
+          className={cn(
+            eyebrow && "mt-6",
+            "max-w-4xl text-display-2 text-balance",
+          )}
+        >
           {title}
         </h1>
         {lead && (

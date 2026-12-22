@@ -1,3 +1,4 @@
+import type { AddedPage } from "@/lib/cms/reader";
 import { published, site } from "@/lib/site";
 
 import { accessibilityStatement, privacyPolicy, termsOfUse } from "./legal";
@@ -10,7 +11,7 @@ import { getAllServices } from "./services";
  * look get an honest, register-compliant map. Mirrors the same publish
  * gates as every other surface.
  */
-export function llmsText(): string {
+export function llmsText(added: readonly AddedPage[] = []): string {
   const url = (path: string) => `${site.url}${path === "/" ? "/" : path}`;
   const line = (title: string, path: string, note: string) =>
     `- [${title}](${url(path)}): ${note}`;
@@ -33,6 +34,10 @@ export function llmsText(): string {
 
   const services = getAllServices().map((service) =>
     line(service.title, `/services/${service.slug}`, service.summary),
+  );
+
+  const more = added.map(({ title, href, description }) =>
+    line(title, href, description),
   );
 
   const legal = [
@@ -60,6 +65,7 @@ export function llmsText(): string {
     "",
     ...services,
     "",
+    ...(more.length ? ["## More pages", "", ...more, ""] : []),
     "## Legal",
     "",
     ...legal,

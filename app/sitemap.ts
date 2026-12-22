@@ -3,6 +3,7 @@ import type { MetadataRoute } from "next";
 import { siteImages } from "@/content/images";
 import { getAllProjects } from "@/content/projects";
 import { getAllServices } from "@/content/services";
+import { getAddedPages } from "@/lib/cms/reader";
 import { published, site } from "@/lib/site";
 
 /**
@@ -14,13 +15,15 @@ import { published, site } from "@/lib/site";
  */
 const selfHostedImages = (sources: readonly string[]) =>
   sources
-    .filter((src) => src.startsWith("/images/"))
+    .filter((src) => src.startsWith("/images/") || src.startsWith("/media/"))
     .map((src) => `${site.url}${src}`);
+
+export const revalidate = 3600;
 
 // No lastModified anywhere on purpose: nothing here tracks real content
 // dates, and a synthetic build timestamp erodes crawler trust more than
 // omission does.
-export default function sitemap(): MetadataRoute.Sitemap {
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   // `satisfies` keeps changeFrequency as its literal type; a bare array literal
   // would widen it to `string` and fail the MetadataRoute.Sitemap contract.
   const staticPages = [
@@ -84,5 +87,14 @@ export default function sitemap(): MetadataRoute.Sitemap {
     }),
   );
 
-  return [...staticRoutes, ...projectRoutes, ...serviceRoutes];
+  const addedRoutes: MetadataRoute.Sitemap = (await getAddedPages()).map(
+    ({ href, images }) => ({
+      url: `${site.url}${href}`,
+      changeFrequency: "monthly",
+      priority: 0.6,
+      images: selfHostedImages(images),
+    }),
+  );
+
+  return [...staticRoutes, ...projectRoutes, ...serviceRoutes, ...addedRoutes];
 }
