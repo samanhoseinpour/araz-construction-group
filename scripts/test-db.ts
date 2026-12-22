@@ -1,6 +1,6 @@
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
-import { join } from "node:path";
+import { resolve } from "node:path";
 
 import { PGlite } from "@electric-sql/pglite";
 import { pg_trgm } from "@electric-sql/pglite/contrib/pg_trgm";
@@ -53,6 +53,7 @@ export async function startTestDb({
       : run(pg, sent);
 
   const server = createServer(async (request, response) => {
+    if (db.away) return void request.socket.destroy();
     response.setHeader("content-type", "application/json");
     try {
       let body = "";
@@ -66,14 +67,17 @@ export async function startTestDb({
   });
   await new Promise<void>((ready) => server.listen(port, "127.0.0.1", ready));
 
-  return {
+  const db = {
     pg,
     endpoint: `http://127.0.0.1:${(server.address() as AddressInfo).port}/sql`,
+    /** While true every connection drops, the way an outage looks. */
+    away: false,
     async close() {
       server.close();
       await pg.close();
     },
   };
+  return db;
 }
 
 /** Accounts come only from the seed script, which must not run against this. */
@@ -106,7 +110,7 @@ export function testEnv({
   return {
     DATABASE_URL: "postgres://u:p@db.test.invalid/x",
     TEST_DB_ENDPOINT: endpoint,
-    NODE_OPTIONS: `--import=${join(import.meta.dirname, "test-fetch.mjs")}`,
+    NODE_OPTIONS: `--import=${resolve("scripts/test-fetch.mjs")}`,
     BETTER_AUTH_URL: base,
     BETTER_AUTH_SECRET: "only-for-the-test-site-0123456789abcdef",
     RATE_LIMIT_SECRET: "only-for-the-test-site",
@@ -114,6 +118,8 @@ export function testEnv({
     MEDIA_DIR: mediaDir,
     BLOB_READ_WRITE_TOKEN: "",
     BLOB_STORE_ID: "",
+    // New for every run, as it is for every deploy: saved content is keyed by it.
+    VERCEL_DEPLOYMENT_ID: `test-${Date.now()}`,
     NEXT_TELEMETRY_DISABLED: "1",
   };
 }
