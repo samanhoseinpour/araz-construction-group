@@ -18,6 +18,7 @@ export function SubmissionDetail({
   /** Neighbors in global inbox order; null means this end of the inbox. */
   adjacent: { newer: string | null; older: string | null };
 }) {
+  const spam = submission.status === "spam";
   // Absent optionals render nothing, same convention as the public site.
   // Typed explicitly: adminSubmission.fields is `as const`, so without this
   // annotation each array entry narrows to its own literal `label` type and
@@ -120,10 +121,14 @@ export function SubmissionDetail({
           <div className="mt-3">
             <Badge
               variant={
-                submission.delivery === "failed" ? "destructive" : "secondary"
+                !spam && submission.delivery === "failed"
+                  ? "destructive"
+                  : "secondary"
               }
             >
-              {adminInbox.delivery[submission.delivery]}
+              {spam
+                ? adminInbox.filters.spam
+                : adminInbox.delivery[submission.delivery]}
             </Badge>
           </div>
         </div>
@@ -157,7 +162,7 @@ export function SubmissionDetail({
         </p>
       )}
 
-      {submission.delivery === "failed" && (
+      {!spam && submission.delivery === "failed" && (
         <div className="mt-8 grid justify-items-start gap-3">
           {submission.deliveryError && (
             // SMTP errors are long unbroken tokens; break them anywhere.

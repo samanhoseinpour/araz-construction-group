@@ -7,7 +7,7 @@ export default function SubmissionsLoading() {
     <div>
       <Skeleton className="h-10 w-64" />
       <div className="mt-4 flex items-center gap-x-5 border-b border-border py-3 sm:mt-6 sm:gap-x-6">
-        {Array.from({ length: 4 }, (_, i) => (
+        {Array.from({ length: 5 }, (_, i) => (
           <Skeleton key={i} className="h-5 w-16" />
         ))}
       </div>

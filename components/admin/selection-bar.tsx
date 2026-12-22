@@ -30,7 +30,12 @@ import {
  * contract; the bar only exists while something is selected, so an
  * empty-selection action is unreachable.
  */
-export function SelectionBar() {
+export function SelectionBar({
+  spam,
+}: {
+  /** The read and archive actions would quietly move spam into the inbox. */
+  spam: boolean;
+}) {
   const router = useRouter();
   const { selected, clear } = useSelection();
   const [confirming, setConfirming] = useState(false);
@@ -76,33 +81,46 @@ export function SelectionBar() {
         >
           {adminInbox.selection.clear}
         </Button>
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          disabled={pending}
-          onClick={() => run((list) => bulkSetStatus(list, "read"))}
-        >
-          {adminInbox.selection.markRead}
-        </Button>
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          disabled={pending}
-          onClick={() => run((list) => bulkSetStatus(list, "new"))}
-        >
-          {adminInbox.selection.markUnread}
-        </Button>
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          disabled={pending}
-          onClick={() => run((list) => bulkSetStatus(list, "archived"))}
-        >
-          {adminInbox.selection.archive}
-        </Button>
+        {!spam && (
+          <>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={pending}
+              onClick={() => run((list) => bulkSetStatus(list, "read"))}
+            >
+              {adminInbox.selection.markRead}
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={pending}
+              onClick={() => run((list) => bulkSetStatus(list, "new"))}
+            >
+              {adminInbox.selection.markUnread}
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={pending}
+              onClick={() => run((list) => bulkSetStatus(list, "archived"))}
+            >
+              {adminInbox.selection.archive}
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={pending}
+              onClick={() => run((list) => bulkSetStatus(list, "spam"))}
+            >
+              {adminInbox.selection.markSpam}
+            </Button>
+          </>
+        )}
         <a
           href={`/admin/submissions/export?ids=${ids.join(",")}`}
           className={cn(buttonVariants({ variant: "outline", size: "sm" }))}

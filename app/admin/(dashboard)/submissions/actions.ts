@@ -13,6 +13,7 @@ import {
   listSubmissionsPage,
   markDelivered,
   markDeliveryFailed,
+  releaseFromSpam,
   setSubmissionStatus as setSubmissionStatusRow,
 } from "@/lib/db/submissions";
 import { DeliveryNotConfiguredError, deliverEnquiry } from "@/lib/delivery";
@@ -95,11 +96,22 @@ export async function searchSubmissionsForPalette(
   }));
 }
 
+/** "Not spam": back to New, then the notification email that was held back. */
+export async function restoreFromSpam(id: string): Promise<void> {
+  await requireAdmin();
+  const parsed = uuidSchema.parse(id);
+  // Status first, so a failed send can't strand the enquiry in Spam.
+  const delivery = await releaseFromSpam(parsed);
+  if (delivery === "pending") await retryDelivery(parsed);
+  else revalidateInbox(parsed);
+}
+
 export async function retryDelivery(id: string): Promise<void> {
   await requireAdmin();
   const submission = await getSubmission(uuidSchema.parse(id));
-  // Only failed sends retry; a stale button after success lands here too.
-  if (!submission || submission.delivery !== "failed") {
+  // Failed sends retry and held ones go out for the first time; a stale
+  // button after success lands here too.
+  if (!submission || submission.delivery === "sent") {
     throw new Error("Not retryable.");
   }
   try {

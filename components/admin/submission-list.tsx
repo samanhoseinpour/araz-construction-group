@@ -57,6 +57,7 @@ export function SubmissionList({
       label: adminInbox.filters.archived,
       count: counts.archived,
     },
+    { key: "spam", label: adminInbox.filters.spam, count: counts.spam },
   ];
   // Quiet while the pipeline is healthy; always present when it's the view,
   // so a bookmarked failed URL keeps its active tab at zero.
@@ -68,6 +69,9 @@ export function SubmissionList({
     });
   }
 
+  // Spam rows drop their badges: a pitch ticks every project type, and
+  // "Email pending" would promise a send that isn't coming.
+  const spam = active === "spam";
   const first = page.items[0];
   const last = page.items.at(-1);
   const cursored = Boolean(before || after);
@@ -198,7 +202,7 @@ export function SubmissionList({
                       <span className="min-w-0 flex-1 truncate text-sm text-muted-foreground">
                         {item.message}
                       </span>
-                      {item.services && item.services.length > 0 && (
+                      {!spam && item.services && item.services.length > 0 && (
                         // max-w keeps a many-chip pick from crushing the
                         // message preview; extra badges wrap right-aligned.
                         <span className="flex max-w-56 shrink-0 flex-wrap justify-end gap-1 max-sm:hidden">
@@ -209,7 +213,7 @@ export function SubmissionList({
                           ))}
                         </span>
                       )}
-                      {item.delivery !== "sent" && (
+                      {!spam && item.delivery !== "sent" && (
                         // Stays visible at every width: it is the failed
                         // view's whole point.
                         <Badge
@@ -280,7 +284,7 @@ export function SubmissionList({
           )}
           {/* Must stay the provider's last child: the bar is sticky-bottom
               and only floats because it renders at the end of the flow. */}
-          <SelectionBar />
+          <SelectionBar spam={spam} />
         </SelectionProvider>
       )}
     </div>

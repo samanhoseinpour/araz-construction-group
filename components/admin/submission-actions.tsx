@@ -25,6 +25,7 @@ import { adminSubmission } from "@/content/admin";
 import type { SubmissionStatus } from "@/lib/db/submissions";
 import {
   deleteSubmission,
+  restoreFromSpam,
   retryDelivery,
   setSubmissionStatus,
 } from "@/app/admin/(dashboard)/submissions/actions";
@@ -59,11 +60,11 @@ export function SubmissionActions({
     });
   }
 
-  function retry() {
+  function send(action: (id: string) => Promise<void>) {
     setFailed(false);
     startTransition(async () => {
       try {
-        await retryDelivery(id);
+        await action(id);
         router.refresh();
       } catch {
         setFailed(true);
@@ -98,30 +99,47 @@ export function SubmissionActions({
           <MoreHorizontal className="size-4" />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
-          {status === "new" ? (
-            <DropdownMenuItem onClick={() => update("read")}>
-              {adminSubmission.actions.markRead}
+          {status === "spam" ? (
+            <DropdownMenuItem
+              disabled={pending}
+              onClick={() => send(restoreFromSpam)}
+            >
+              {adminSubmission.actions.notSpam}
             </DropdownMenuItem>
           ) : (
-            <DropdownMenuItem onClick={() => update("new")}>
-              {adminSubmission.actions.markUnread}
-            </DropdownMenuItem>
-          )}
-          {status === "archived" ? (
-            <DropdownMenuItem onClick={() => update("read")}>
-              {adminSubmission.actions.unarchive}
-            </DropdownMenuItem>
-          ) : (
-            <DropdownMenuItem onClick={() => update("archived")}>
-              {adminSubmission.actions.archive}
-            </DropdownMenuItem>
-          )}
-          {delivery === "failed" && (
-            <DropdownMenuItem disabled={pending} onClick={retry}>
-              {pending
-                ? adminSubmission.actions.resending
-                : adminSubmission.actions.resend}
-            </DropdownMenuItem>
+            <>
+              {status === "new" ? (
+                <DropdownMenuItem onClick={() => update("read")}>
+                  {adminSubmission.actions.markRead}
+                </DropdownMenuItem>
+              ) : (
+                <DropdownMenuItem onClick={() => update("new")}>
+                  {adminSubmission.actions.markUnread}
+                </DropdownMenuItem>
+              )}
+              {status === "archived" ? (
+                <DropdownMenuItem onClick={() => update("read")}>
+                  {adminSubmission.actions.unarchive}
+                </DropdownMenuItem>
+              ) : (
+                <DropdownMenuItem onClick={() => update("archived")}>
+                  {adminSubmission.actions.archive}
+                </DropdownMenuItem>
+              )}
+              <DropdownMenuItem onClick={() => update("spam")}>
+                {adminSubmission.actions.markSpam}
+              </DropdownMenuItem>
+              {delivery === "failed" && (
+                <DropdownMenuItem
+                  disabled={pending}
+                  onClick={() => send(retryDelivery)}
+                >
+                  {pending
+                    ? adminSubmission.actions.resending
+                    : adminSubmission.actions.resend}
+                </DropdownMenuItem>
+              )}
+            </>
           )}
           <DropdownMenuSeparator />
           <DropdownMenuItem

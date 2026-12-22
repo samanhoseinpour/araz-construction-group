@@ -357,6 +357,22 @@ export async function setSubmissionStatus(
     .where(eq(submissions.id, id));
 }
 
+/**
+ * Moves a held enquiry to New and returns its delivery state, or undefined
+ * when it already left Spam. The status check makes the first of two clicks
+ * the only one that counts, so the held email can't go out twice.
+ */
+export async function releaseFromSpam(
+  id: string,
+): Promise<Submission["delivery"] | undefined> {
+  const [row] = await getDb()
+    .update(submissions)
+    .set({ status: "new" })
+    .where(and(eq(submissions.id, id), eq(submissions.status, "spam")))
+    .returning({ delivery: submissions.delivery });
+  return row?.delivery;
+}
+
 export async function deleteSubmission(id: string): Promise<void> {
   await getDb().delete(submissions).where(eq(submissions.id, id));
 }
