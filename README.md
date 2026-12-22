@@ -1,6 +1,6 @@
 # Araz Construction Group
 
-Marketing site for Araz Construction Group, a Southern California general contractor building sustainable energy infrastructure (EV charging, geothermal) alongside commercial, civil, and multifamily projects across the region. Built with Next.js 16 (App Router), React 19, Tailwind CSS 4 and shadcn/ui.
+Marketing site for Araz Construction Group, a Southern California general contractor building sustainable energy infrastructure (EV charging, geothermal) alongside commercial, civil, and multifamily projects across the region. The client adds pages himself with a page editor in the private admin area. Built with Next.js 16 (App Router), React 19, Tailwind CSS 4 and shadcn/ui.
 
 ## Getting started
 
@@ -9,7 +9,7 @@ npm install
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000).
+Open [http://localhost:3000](http://localhost:3000). To try the admin area and the page editor without touching real data, run `npm run dev:test` instead (see Database).
 
 ## Routes
 
@@ -24,7 +24,9 @@ Open [http://localhost:3000](http://localhost:3000).
 - `/privacy`, `/terms`, `/accessibility` — legal pages sharing one structured long-form renderer
 - `/sitemap` — a compact columned directory of every page, grouped into pages, projects, services and legal; `/sitemap.xml` serves its raw XML to everyone, crawlers and curious visitors alike, with no redirect between the two; `/llms.txt` is the same map in markdown for AI assistants, honoring the same publish gates
 - `/styleguide` — internal design reference (tokens, type scale, components)
-- `/admin` — private, noindexed area for the two principals and the site administrator: an overview, a searchable and pageable submissions inbox with bulk actions and CSV export, a ⌘K command palette, and a settings page, behind better-auth sign-in
+- `/<up to three parts>` — pages made in the page editor, such as `/areas/irvine` or `/services/energy-infrastructure/ev-charging`, served by one catch-all route. The site's own routes always win over it, and a renamed page forwards its old address for good
+- `/admin` — private, noindexed area for the two principals and the site administrator: an overview, a searchable and pageable submissions inbox with bulk actions and CSV export, the website's pages and photos with a short guide, a ⌘K command palette, and a settings page, behind better-auth sign-in
+- `/preview/[id]` — a page's draft inside the real site frame, for signed-in admins only; `/media/[file]` serves uploaded photos and `/og/[...path]` the share cards of editor pages
 - Every unmatched URL — a chrome-less 404 with the wordmark holding its header slot: a brand plumb line drops onto a survey marker above a per-section verdict (projects, services, about and the rest each carry their own message, picked from the dead URL on the client), the attempted address prints struck through in the mono face, and two exits lead back to the office and the sitemap
 
 ## Where things live
@@ -34,13 +36,15 @@ Open [http://localhost:3000](http://localhost:3000).
 - `components/motion/` — Lenis smooth scroll, dynamically imported on desktop pointers only; phones and reduced-motion sessions never download it
 - `components/sections/` — page sections, composed by the route files; `company-intro`, `division-showcase`, `process-strip`, `coverage-band`, `team-marquee` and `faq-teaser` compose the expanded home; `delivery-model` is the `/services` self-perform band; `division-deep-dive` is the in-depth band on division pages and `statement-band` the centered single-voice brand line on `/services`, `/about` and two division pages; `office-commitments` and `careers-band` extend `/about`; `partner-strip` is the partners band closing both home and `/about`; `compare-slider` + `compare-gallery` power the before/after viewer, `gallery-lightbox` the full-screen photo viewer, `faq-topics` the xl-gated topic rail on `/faq`, `careers-overview` the values grid and application panel on `/careers`, `legal-article` the structured renderer shared by `/privacy`, `/terms` and `/accessibility`, `sitemap-directory` the columned page index on `/sitemap`, `not-found-panel` the 404 body composed by `app/not-found.tsx`
 - `components/site/` — header, mega menu, mobile nav, footer, theme toggle, skip link, scroll-progress hairline, overlay scroll thumb, back-to-top button, theme-color sync
+- `components/admin/` — the admin area; `editor/`, `pages/` and `photos/` hold the page editor, the Pages list and the photo library
 - `components/ui/` — shadcn/ui primitives (base-nova style)
 - `content/` — `home.ts` owns all home copy, including the hero's; `services.ts` also carries the `/services` page copy, the delivery-model band and each division's optional in-depth band, statement and closing CTA; `about.ts` also carries the commitments and careers-band copy; `office.ts` the process phases, CTA variants, brand statements and the contact page and form copy; alongside projects, team and office copy, the image manifest and the nav-panel projection; `partners.ts` the partner strip's intro and roster; `faq.ts`, `careers.ts`, `legal.ts` and `licenses.ts` back the six support routes; `sitemap.ts` projects the site tree for `/sitemap`; `not-found.ts` holds the per-section 404 verdicts and both exit labels
+- `lib/cms/` — the page editor's rules without any UI: sections and their fields, addresses, links, what keeps a page from going live, automatic saving, and `reader.ts`, the one way public code reads editor pages
 - `lib/site.ts` — single source of truth for name, nav, contact details, license and external profiles
 - `lib/delivery.ts` — shared Resend transport for the contact action and admin invite/reset email
 - `lib/seo.tsx` — the JSON-LD graph builders behind every route's structured data
 - `lib/og/template.tsx` — the shared social-card template (Archivo TTFs vendored in `assets/fonts/`)
-- `scripts/` — the image pipeline (AVIF migration, size auditing and blur-up generation)
+- `scripts/` — the image pipeline (AVIF migration, size auditing and blur-up generation), and the test site with its throwaway database
 
 Site copy and data live in `content/` and `lib/site.ts`, not in components. Copy stays in a no-figures register: no prices, durations, square footage or invented history anywhere on the site. The one exception is the home hero lead, which is the client's own positioning paragraph kept verbatim.
 
@@ -66,9 +70,30 @@ The sign-in and reset pages share a split-hero shell: an always-dark brand panel
 
 Protection is layered: `proxy.ts` provides the UX redirect while `requireAdmin()` in `lib/admin-guard.ts` is the actual boundary, awaited first by every protected layout, page, server action and the CSV export route. Auth endpoints are rate-limited on the same footing as the contact form: better-auth's limiter runs on a custom Postgres storage that HMAC-hashes its keys, the sign-in, reset and password-change paths carry their own rules, and a session hook keeps the raw address and user agent off session rows, so no raw network address is ever at rest. Accounts are created only by `npm run db:seed` (`scripts/seed-admins.mts`), which emails set-password invite links. Account fields are locked server-side: email, role and ban state cannot be changed through any endpoint, display-name updates are validated and rate-limited, and the admin plugin's user-management grants are emptied so no admin can manage another admin's account.
 
+## Page editor
+
+`/admin/pages` lists the pages made here, and **New page** starts one blank, as a service page, as a city page or as a copy. The site's original pages are not in it yet. `/admin/edit/[id]` shows the page's sections as forms beside a live preview. A page is a page heading followed by any of sixteen kinds of sections, which reuse the site's own components, so colors, type and spacing stay on the design system. One of them, Columns, holds headings, formatted text, photos, buttons and video in up to four columns. Everything works with labelled buttons and fields and nothing needs dragging, because the client often works through the Claude browser extension. `/admin/guide` explains the main tasks in the words written on the buttons.
+
+Typing saves the draft by itself. If the connection or the sign-in drops, the unsaved text waits in that browser tab. If another window saved in between, the editor asks which version to keep. **Publish** checks the page first and lists what is missing, each line leading to its field. Publishing, moving the address, forwarding the old one and storing the version happen in one database transaction. Every published version stays in History and can come back as a draft.
+
+Visitors only ever get published content, from one saved copy of all live pages that is read about once an hour. Publishing marks saved pages as old instead of deleting them, so each keeps its last good version until the new one is ready, also while the database is unreachable. A newly published page therefore shows after one or two visits, and the editor makes those visits itself.
+
+A section is defined once in `lib/cms/sections.ts`, which yields its form, its checks and its types, and `components/sections/page-sections.tsx` maps it to a component. Once pages use a field, only add to it: old versions have to keep opening.
+
 ## Database
 
 Neon Postgres through the Vercel Marketplace, Drizzle ORM on the neon-http driver. App schema lives in `lib/db/schema.ts`, the generated better-auth schema in `lib/db/auth-schema.ts` (`npm run auth:schema`), and committed SQL migrations in `drizzle/` are the record. Scripts: `db:generate`, `db:migrate`, `db:push` (dev loop only), `db:studio`, `db:seed`. Migrate production before deploying code that needs the change. Local dev points `DATABASE_URL` at a Neon development branch; `.env.example` lists every variable.
+
+Four tables belong to the page editor: `content_docs` (one row per page, with its draft and its live version), `content_versions`, `media` (uploaded photos) and `redirects`. The build reads them, so a deploy fails if they are missing.
+
+Nothing below needs a real database. Each command starts its own Postgres on this machine (PGlite behind a small stand-in for Neon's endpoint, in `scripts/test-db.ts`) and can reach neither the live data nor the email service:
+
+```bash
+npm run dev:test    # the site on port 3100, prints a sign-in; keeps its data in .test-db/
+npm test            # rules and queries (lib/**/*.test.ts)
+npm run test:site   # builds the site, starts it and uses it: publishing, permissions, photos, outages
+npm run build:test  # only the build
+```
 
 A committed `.npmrc` pins `legacy-peer-deps=true`: better-call, a better-auth dependency, carries an optional zod peer that conflicts under npm's default resolver. That covers local installs, CI, and Vercel deploys alike.
 
@@ -84,6 +109,8 @@ Structured data is a schema.org graph in JSON-LD, server-rendered because AI cra
 
 `app/robots.ts` deliberately allows all crawlers, AI included: visibility in AI answers is the point of a marketing site, and `/llms.txt` gives assistants a markdown map of the pages. The XML sitemap lists each page's self-hosted imagery for Google Images and carries no fabricated modification dates.
 
+Pages from the editor get the same treatment: title, description, canonical address, breadcrumbs, a share card and a place in both sitemaps and `/llms.txt`, plus a `Service` node for service pages. A page with **Hide from Google** switched on stays reachable, carries noindex and is left out of all three lists.
+
 ## Images
 
 Every image the live site renders is a self-hosted AVIF under `public/images/`, inside the default 150KB budget. The home hero, the intro's EV-charging photo, the About lead and the concrete division's card are the client's own photography. So are the team portraits, which sit in `public/images/team/` cropped 3:4 and kept under 100KB each; roster members without a portrait yet render a neutral person-glyph frame. Everything else — the division cards, the detail-row photos, the coverage band, the closing CTA panel and the About story set — is Unsplash placeholder photography landed locally through the same pipeline (downloaded via the images.weserv.nl proxy, since next/image fetches remote sources server-side and the dev machine can't reach Unsplash directly). The five partner logos in `public/images/partners/` are ink-normalized marks: black plus alpha, trimmed, painted with the current theme's foreground token via CSS mask, so one small AVIF serves light and dark. The pipeline lives in `scripts/`:
@@ -98,6 +125,8 @@ npm run images:placeholders  # regenerate the blur-up map after imagery changes
 Every content-driven image blur-loads Pinterest-style: `images:placeholders` renders each photo down to a ~300-byte 16px preview, committed to `content/blur-map.generated.ts` (content behind an off publish gate is skipped), and `blurProps` in `content/blur.ts` hands the matching data URI to `next/image` as its `placeholder="blur"`. The helper is server-only by design, so the generated map never ships in a client bundle: client components — the CTA panel, the team marquee, the services panorama, the compare slider, the lightbox grid and the mega menu — receive their resolved blur props from server shells. The blurred frame paints with the page and the full photo fades in over it, instead of an empty box.
 
 The gated demo project case studies and their before/after pairs still reference Unsplash directly; they render nowhere while the publish gate is off. Swapping any image means editing one line in `content/`. When real project photography lands, the `images.unsplash.com` allowance in `next.config.ts` can go with it.
+
+Photos uploaded in the admin area get the same budget by themselves: `lib/photo.ts` turns each into an AVIF of at most 150KB, makes its blur preview and drops location and camera data. The files live in a public Vercel Blob store, the descriptions in the database, and the site serves both from its own `/media/` address. A photo that a page or an old version uses can't be deleted. Without a connected store everything else works and the Photos page says that it is missing.
 
 ## Publish gates
 
