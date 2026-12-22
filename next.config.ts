@@ -1,6 +1,8 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  // The reminders write to AGENTS.md and can stop a build halfway to ask.
+  experimental: { agentUpgrade: false },
   async headers() {
     // Scoped to the authenticated surface; the public site's needs differ
     // and are out of scope here.
