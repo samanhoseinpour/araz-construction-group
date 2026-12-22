@@ -1,9 +1,13 @@
+import { sql } from "drizzle-orm";
 import {
   index,
+  integer,
+  jsonb,
   pgEnum,
   pgTable,
   text,
   timestamp,
+  uniqueIndex,
   uuid,
   varchar,
 } from "drizzle-orm/pg-core";
@@ -89,3 +93,85 @@ export const rateLimitHits = pgTable(
     index("rate_limit_hits_hash_created_idx").on(t.ipHash, t.createdAt),
   ],
 );
+
+export const contentKind = pgEnum("content_kind", [
+  "page",
+  "division",
+  "project",
+  "post",
+  "shared",
+]);
+
+/**
+ * One row per page, with its live copy beside its draft, so publishing is one
+ * step. The JSON stays `unknown` here: rows outlive releases, and
+ * lib/cms/record.ts is what reads them.
+ */
+export const contentDocs = pgTable(
+  "content_docs",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    kind: contentKind("kind").notNull().default("page"),
+    // The live address, null while offline. Two drafts may want the same
+    // address, so the unique index settles it at publish.
+    key: varchar("key", { length: 200 }),
+    origin: varchar("origin", { length: 200 }),
+    draft: jsonb("draft").notNull(),
+    published: jsonb("published"),
+    draftRev: integer("draft_rev").notNull().default(1),
+    position: integer("position"),
+    deletedAt: timestamp("deleted_at", { withTimezone: true }),
+    publishedAt: timestamp("published_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => sql`now()`),
+    updatedBy: varchar("updated_by", { length: 80 }).notNull(),
+  },
+  (t) => [uniqueIndex("content_docs_key").on(t.key)],
+);
+
+export const contentVersions = pgTable(
+  "content_versions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    docId: uuid("doc_id")
+      .notNull()
+      .references(() => contentDocs.id, { onDelete: "cascade" }),
+    record: jsonb("record").notNull(),
+    publishedBy: varchar("published_by", { length: 80 }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    index("content_versions_doc_created_idx").on(t.docId, t.createdAt.desc()),
+  ],
+);
+
+export const mediaKind = pgEnum("media_kind", ["photo", "logo"]);
+
+export const media = pgTable("media", {
+  file: varchar("file", { length: 120 }).primaryKey(),
+  alt: varchar("alt", { length: 300 }).notNull().default(""),
+  bytes: integer("bytes").notNull(),
+  width: integer("width").notNull(),
+  height: integer("height").notNull(),
+  blurData: text("blur_data").notNull(),
+  kind: mediaKind("kind").notNull().default("photo"),
+  createdBy: varchar("created_by", { length: 80 }).notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+});
+
+export const redirects = pgTable("redirects", {
+  from: varchar("from", { length: 200 }).primaryKey(),
+  to: varchar("to", { length: 200 }).notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+});

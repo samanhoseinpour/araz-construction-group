@@ -358,6 +358,10 @@ export const adminAddress = {
   noDivision: "There is no division at that address, so nothing can sit below it.",
 } as const;
 
+export const adminPages = {
+  untitled: "Untitled page",
+} as const;
+
 /** What still keeps a page from going live. The field's name comes first. */
 export const adminProblems = {
   empty: "fill this in.",
