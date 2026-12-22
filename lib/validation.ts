@@ -32,13 +32,19 @@ export const uuidListSchema = z.array(uuidSchema).min(1).max(100);
 /** Cosmetic device label; capped by plain trim-and-slice at the call sites. */
 export const PASSKEY_NAME_MAX_LENGTH = 64;
 
-export const submissionStatusSchema = z.enum(["new", "read", "archived"]);
+export const submissionStatusSchema = z.enum([
+  "new",
+  "read",
+  "archived",
+  "spam",
+]);
 
 export const INBOX_FILTERS = [
   "all",
   "new",
   "read",
   "archived",
+  "spam",
   "failed",
 ] as const satisfies readonly InboxFilter[];
 

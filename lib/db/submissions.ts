@@ -11,6 +11,7 @@ import {
   ilike,
   inArray,
   lt,
+  ne,
   or,
   sql,
   type SQL,
@@ -19,10 +20,13 @@ import {
 import { getDb } from "./index";
 import { submissions, type Submission } from "./schema";
 
-export type SubmissionStatus = "new" | "read" | "archived";
+export type SubmissionStatus = "new" | "read" | "archived" | "spam";
 // "failed" is a delivery view, not a status: it filters on the delivery
 // column while riding the same ?status= param as the real statuses.
 export type InboxFilter = SubmissionStatus | "all" | "failed";
+
+// Spam sits outside the inbox: only its own tab ever lists or counts it.
+const notSpam = ne(submissions.status, "spam");
 
 export type NewEnquiry = {
   name: string;
@@ -123,9 +127,11 @@ function inboxConditions(
   start?: Date | null,
 ): SQL[] {
   const conds: SQL[] = [];
-  if (filter === "failed") {
-    conds.push(eq(submissions.delivery, "failed"));
-  } else if (filter !== "all") {
+  if (filter === "all") {
+    conds.push(notSpam);
+  } else if (filter === "failed") {
+    conds.push(notSpam, eq(submissions.delivery, "failed"));
+  } else {
     conds.push(eq(submissions.status, filter));
   }
   if (start) conds.push(gte(submissions.createdAt, start));
@@ -197,8 +203,9 @@ export async function listSubmissionsPage(args: {
 
 /**
  * Neighbors in global inbox order (no filter context, so the links behave
- * the same from every view). Row-value subqueries against the row's own
- * created_at avoid the JS Date round-trip that truncates microseconds.
+ * the same from every view), except that spam only ever neighbors spam.
+ * Row-value subqueries against the row's own created_at avoid the JS Date
+ * round-trip that truncates microseconds.
  */
 export async function getAdjacentSubmissionIds(
   id: string,
@@ -207,9 +214,11 @@ export async function getAdjacentSubmissionIds(
     SELECT
       (SELECT id FROM submissions
         WHERE (created_at, id) > (s.created_at, s.id)
+          AND (status = 'spam') = (s.status = 'spam')
         ORDER BY created_at ASC, id ASC LIMIT 1) AS newer,
       (SELECT id FROM submissions
         WHERE (created_at, id) < (s.created_at, s.id)
+          AND (status = 'spam') = (s.status = 'spam')
         ORDER BY created_at DESC, id DESC LIMIT 1) AS older
     FROM submissions s WHERE s.id = ${id}::uuid
   `);
@@ -274,7 +283,11 @@ export async function countSubmissionsBetween(
     .select({ total: count() })
     .from(submissions)
     .where(
-      and(gte(submissions.createdAt, start), lt(submissions.createdAt, end)),
+      and(
+        notSpam,
+        gte(submissions.createdAt, start),
+        lt(submissions.createdAt, end),
+      ),
     );
   return row.total;
 }
@@ -283,7 +296,7 @@ export async function countSubmissionsSince(start: Date): Promise<number> {
   const [row] = await getDb()
     .select({ total: count() })
     .from(submissions)
-    .where(gte(submissions.createdAt, start));
+    .where(and(notSpam, gte(submissions.createdAt, start)));
   return row.total;
 }
 
@@ -291,7 +304,7 @@ export async function countFailedDeliveries(): Promise<number> {
   const [row] = await getDb()
     .select({ total: count() })
     .from(submissions)
-    .where(eq(submissions.delivery, "failed"));
+    .where(and(notSpam, eq(submissions.delivery, "failed")));
   return row.total;
 }
 
@@ -301,6 +314,7 @@ export async function listRecentSubmissions(
   return getDb()
     .select()
     .from(submissions)
+    .where(notSpam)
     .orderBy(desc(submissions.createdAt), desc(submissions.id))
     .limit(limit);
 }
@@ -316,6 +330,7 @@ export async function countSubmissionsByStatus(): Promise<
     new: 0,
     read: 0,
     archived: 0,
+    spam: 0,
   };
   for (const row of rows) totals[row.status] = row.total;
   return totals;

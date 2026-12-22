@@ -12,6 +12,7 @@ export const submissionStatus = pgEnum("submission_status", [
   "new",
   "read",
   "archived",
+  "spam",
 ]);
 
 export const deliveryStatus = pgEnum("delivery_status", [
