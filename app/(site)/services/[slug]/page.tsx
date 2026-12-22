@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
 
 import { ArrowLink } from "@/components/layout/arrow-link";
 import { Container } from "@/components/layout/container";
@@ -10,6 +9,7 @@ import { DivisionDeepDive } from "@/components/sections/division-deep-dive";
 import { ProjectCard } from "@/components/sections/project-card";
 import { ServiceNarrative } from "@/components/sections/service-narrative";
 import { StatementBand } from "@/components/sections/statement-band";
+import { MissingPage, notFoundMetadata } from "@/components/site/not-found-page";
 import { Badge } from "@/components/ui/badge";
 import { ctaVariants } from "@/content/office";
 import { getAllProjects } from "@/content/projects";
@@ -28,7 +28,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
   const service = getService(slug);
 
-  if (!service) return {};
+  if (!service) return notFoundMetadata;
 
   // No openGraph block: a page-level one replaces the layout's wholesale,
   // dropping og:site_name and og:locale; the fallback path keeps them and
@@ -44,7 +44,7 @@ export default async function ServicePage({ params }: Props) {
   const { slug } = await params;
   const service = getService(slug);
 
-  if (!service) notFound();
+  if (!service) return <MissingPage />;
 
   const related = getAllProjects()
     .filter((project) => project.services.includes(service.slug))

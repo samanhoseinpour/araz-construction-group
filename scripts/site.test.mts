@@ -231,6 +231,20 @@ test("everything else is a 404", async () => {
     assert.equal((await site.get(path)).status, 404, path);
 });
 
+test("a 404 arrives with its text, and without the site frame", async () => {
+  for (const path of ["/nope", "/wp-login.php", "/services/nope", "/projects/nope"]) {
+    const { status, html } = await site.get(path);
+    assert.equal(status, 404, path);
+    assert.match(html, /<h1[^>]*>There/, path);
+    assert.match(html, /<title>Page not found/, path);
+    assert.match(html, /name="robots" content="noindex/, path);
+    assert.match(html, /<div data-bare/, path);
+    const sheets = [...html.matchAll(/href="([^"]+\.css[^"]*)"/g)];
+    const css = await Promise.all(sheets.map(([, href]) => site.get(href)));
+    assert.match(css.map((sheet) => sheet.html).join(), /:has\(\[data-bare\]\)/);
+  }
+});
+
 test("the site's own routes still win", async () => {
   const division = "/services/energy-infrastructure";
   for (const path of [

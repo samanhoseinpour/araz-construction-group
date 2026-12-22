@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
-import { notFound, permanentRedirect } from "next/navigation";
+import { permanentRedirect } from "next/navigation";
 
 import { PageSections } from "@/components/sections/page-sections";
+import { MissingPage, notFoundMetadata } from "@/components/site/not-found-page";
 import { getSitemapGroups } from "@/content/sitemap";
 import { isAddress, pageKind } from "@/lib/cms/address";
 import { getAddedPages, getSite } from "@/lib/cms/reader";
@@ -32,7 +33,7 @@ async function find({ params }: Props) {
 
 export async function generateMetadata(props: Props): Promise<Metadata> {
   const { path, page } = await find(props);
-  if (!page) return {};
+  if (!page) return notFoundMetadata;
   const { title, description, noindex } = page.record.seo;
   return {
     title,
@@ -72,7 +73,7 @@ async function trailTo(path: string, title: string) {
 export default async function EditorPage(props: Props) {
   const { path, page, forward } = await find(props);
   if (!page && forward) permanentRedirect(forward);
-  if (!page) notFound();
+  if (!page) return <MissingPage />;
 
   const { record } = page;
   const title = pageTitle(record);

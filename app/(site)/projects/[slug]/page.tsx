@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
-import { notFound } from "next/navigation";
 
 import { ArrowLink } from "@/components/layout/arrow-link";
 import { Container } from "@/components/layout/container";
@@ -9,6 +8,7 @@ import { Section } from "@/components/layout/section";
 import { CompareGallery } from "@/components/sections/compare-gallery";
 import { ContactCta } from "@/components/sections/contact-cta";
 import { ProjectGallery } from "@/components/sections/project-gallery";
+import { MissingPage, notFoundMetadata } from "@/components/site/not-found-page";
 import { blurProps } from "@/content/blur";
 import { getTestimonialFor, projectCta } from "@/content/office";
 import { getAllProjects, getProject } from "@/content/projects";
@@ -28,7 +28,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
   const project = getProject(slug);
 
-  if (!project) return {};
+  if (!project) return notFoundMetadata;
 
   // No openGraph block — same reasoning as services/[slug]: the layout's
   // siteName/locale survive only on the fallback path.
@@ -43,7 +43,7 @@ export default async function ProjectPage({ params }: Props) {
   const { slug } = await params;
   const project = getProject(slug);
 
-  if (!project) notFound();
+  if (!project) return <MissingPage />;
 
   const all = getAllProjects();
   const index = all.findIndex((p) => p.slug === project.slug);

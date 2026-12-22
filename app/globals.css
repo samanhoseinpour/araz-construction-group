@@ -364,6 +364,11 @@ html.lenis body {
   }
 }
 
+/* The 404 stands alone: where the site frame is around it, the frame goes. */
+body:has([data-bare]) > :not(main) {
+  display: none;
+}
+
 /* The 404 / auth-panel plumb line, formerly a motion tween. CSS so the motif
    costs no JavaScript and plays before hydration; both animations end visible,
    so there is no hidden-without-JS state. The marker's hold is baked into the
