@@ -7,12 +7,20 @@ import { faqTopics } from "../content/faq";
 import { newSection, startPage } from "../content/page-starters";
 import { newId } from "../lib/cms/edit";
 import { emptyValue, type Field, type Fields } from "../lib/cms/fields";
-import type { PageRecord } from "../lib/cms/record";
+import { pageTitle, type PageRecord, parseDraft, readRecord } from "../lib/cms/record";
 import { type Section, sectionDefs } from "../lib/cms/sections";
-import { createDoc, publishDoc, saveDraft } from "../lib/db/content";
+import {
+  createDoc,
+  getDoc,
+  listDocs,
+  publishDoc,
+  saveDraft,
+} from "../lib/db/content";
 import { startTestSite, type TestSite, type Visitor } from "./test-site";
 
 let site: TestSite;
+/** Published pages that a test takes offline, by their address. */
+const live: Record<string, string> = {};
 
 /** A page with a heading, one line of text and a description. */
 function page(path: string, title: string, noindex = false): PageRecord {
@@ -136,6 +144,14 @@ before(async () => {
       await publish(everySection("/check/full", 3));
       await publish(everySection("/check/one", 1));
       await publish(typedPage());
+      for (const path of ["/areas/temp", "/areas/temp2"])
+        live[path] = await publish(page(path, "Temp"));
+      const linking = page("/areas/links", "Links");
+      linking.sections.push(newSection("contact"));
+      Object.assign(linking.sections[2].props, {
+        link: { label: "Go", href: "/areas/temp#top" },
+      });
+      await publish(linking);
       const secret = page("/areas/secret", "Secret");
       await createDoc({ record: secret, by: "Test Editor" });
     },
@@ -286,6 +302,156 @@ test("videos load nothing until someone presses play", async () => {
   assert.match(html, /aria-label="Play /);
 });
 
+/** Visitors never wait for a change, so it shows a visit or two later. */
+async function eventually(
+  path: string,
+  test: (page: Awaited<ReturnType<TestSite["get"]>>) => boolean,
+) {
+  for (let i = 0; i < 5; i++) {
+    if (test(await site.get(path))) return;
+    await new Promise((again) => setTimeout(again, 300));
+  }
+  assert.fail(`${path} didn't change`);
+}
+
+/** The controls that neither a screen reader nor his browser extension could
+ * tell what they are for. */
+function unnamedControls(html: string): string[] {
+  const named = (tag: string) => /\saria-label(ledby)?="[^"]+"/.test(tag);
+  const labels = new Set(
+    Array.from(html.matchAll(/<label[^>]*\sfor="([^"]+)"/g), ([, id]) => id),
+  );
+  const outside = html.replace(/<label[\s>][\s\S]*?<\/label>/g, "");
+  const fields = Array.from(
+    outside.matchAll(/<(?:input|select|textarea)\b[^>]*>/g),
+    ([tag]) => tag,
+  ).filter(
+    (tag) =>
+      !/\stype="hidden"|\saria-hidden="true"/.test(tag) &&
+      !named(tag) &&
+      !labels.has(/\sid="([^"]+)"/.exec(tag)?.[1] ?? ""),
+  );
+  const others = Array.from(
+    html.matchAll(/(<(button|a)\b[^>]*>)([\s\S]*?)<\/\2>/g),
+  ).filter(([, tag, , inner]) => !named(tag) && !inner.replace(/<[^>]*>/g, "").trim());
+  return [...fields, ...others.map(([, tag]) => tag)];
+}
+
+const visitors = ["nobody", "forged"] as const;
+
+test("signed-out visitors reach none of the page tools", async () => {
+  const id = live["/areas/temp"];
+  for (const path of ["/admin/pages", "/admin/pages/new"])
+    for (const as of visitors)
+      assert.equal((await site.get(path, as)).status, 307, `${path} ${as}`);
+
+  const before = await listDocs({ view: "all" });
+  for (const [name, ...args] of [
+    ["createPage", { start: "blank", title: "x", path: "/x" }],
+    ["pagesLinkingTo", id],
+    ["unpublishPage", id, null],
+    ["deletePage", id, null],
+    ["restorePage", id],
+  ] as [string, ...unknown[]][])
+    for (const as of visitors)
+      assert.equal(
+        await site.actSignedOut(as, name, "/admin/pages", ...args),
+        "/admin/login;push",
+        `${name} ${as}`,
+      );
+  assert.deepEqual(await listDocs({ view: "all" }), before);
+});
+
+test("creates each kind of page, and refuses what can't work", async () => {
+  const create = (input: object) =>
+    site.act("createPage", "/admin/pages/new", input);
+  const [source] = await listDocs({ view: "live", q: "/areas/quiet" });
+  const blank = { start: "blank", title: "Blank", path: "/made/blank" };
+  const service = {
+    start: "service",
+    title: "Solar canopies",
+    path: "/services/energy-infrastructure/solar-canopies",
+    division: "energy-infrastructure",
+  };
+  const city = { start: "city", title: "Tustin", path: "/areas/tustin" };
+  const copy = {
+    start: "copy",
+    title: "Quiet (copy)",
+    path: "/areas/quiet-copy",
+    copyFrom: source.id,
+  };
+  for (const input of [blank, service, city, copy]) {
+    const { id } = await create(input);
+    const doc = (await getDoc(id))!;
+    const record = readRecord(doc.draft);
+    assert.equal(doc.published, null, input.start);
+    assert.equal(record.path, input.path);
+    assert.equal(pageTitle(record), input.title);
+    assert.equal(record.seo.description, "", "each page needs its own");
+    assert.ok(parseDraft(record), "the editor can save it again");
+    if (input === copy) assert.match(JSON.stringify(record), /What we do: Quiet/);
+  }
+  for (const [input, field] of [
+    [{ ...blank, path: "/about" }, "path"],
+    [{ ...blank, path: "/areas/quiet" }, "path"],
+    [{ ...blank, title: " " }, "title"],
+    [{ ...service, division: undefined }, "division"],
+    [{ ...copy, copyFrom: undefined }, "copyFrom"],
+  ] as const) {
+    const answer = await create(input);
+    assert.equal(answer.field, field);
+    assert.ok(answer.problem);
+  }
+});
+
+test("the list shows pages by tab and by search", async () => {
+  const shows = async (query: string, id: string) =>
+    (await site.get(`/admin/pages${query}`, "editor")).html.includes(id);
+  const id = live["/areas/temp"];
+  assert.ok(await shows("", id));
+  assert.ok(await shows("?view=live&q=TEMP", id));
+  assert.ok(!(await shows("?view=drafts", id)));
+  assert.ok(!(await shows("?q=nothing-like-it", id)));
+  assert.ok(await shows("?view=made-up&view=2", id), "a bad link still works");
+});
+
+test("going offline forwards visitors when asked, and only to a live page", async () => {
+  const id = live["/areas/temp"];
+  const offline = (to: string | null) =>
+    site.act("unpublishPage", "/admin/pages", id, to);
+  assert.deepEqual(await site.act("pagesLinkingTo", "/admin/pages", id), [
+    { path: "/areas/links", title: "Links" },
+  ]);
+  for (const target of ["/nowhere", "/areas/temp", "https://example.com/"])
+    assert.ok((await offline(target)).problem, target);
+  assert.equal((await site.get("/areas/temp")).status, 200);
+
+  assert.deepEqual(await offline("/services"), { path: "/areas/temp" });
+  await eventually(
+    "/areas/temp",
+    ({ status, location }) => status === 308 && /\/services$/.test(location!),
+  );
+  await eventually("/sitemap.xml", ({ html }) => !html.includes("/areas/temp<"));
+});
+
+test("a deleted page is gone from the site and can come back as a draft", async () => {
+  const id = live["/areas/temp2"];
+  const answer = await site.act("deletePage", "/admin/pages", id, null);
+  assert.deepEqual(answer, { path: "/areas/temp2" });
+  await eventually("/areas/temp2", ({ status }) => status === 404);
+  await site.act("restorePage", "/admin/pages", id);
+  assert.equal((await getDoc(id))!.deletedAt, null);
+  assert.equal((await site.get("/areas/temp2")).status, 404);
+});
+
+test("every control has a name", async () => {
+  for (const path of ["/admin/pages", "/admin/pages/new", "/admin/photos"]) {
+    const { status, html } = await site.get(path, "editor");
+    assert.equal(status, 200, path);
+    assert.deepEqual(unnamedControls(html), [], path);
+  }
+});
+
 /** Sends a file the way the Photos page does. */
 async function upload(name: string, as: Visitor = "editor", bytes?: Buffer) {
   const body = new FormData();
@@ -346,7 +512,7 @@ test("a file that is no photo is refused with the reason", async () => {
 });
 
 test("only a signed-in admin reaches the photos", async () => {
-  for (const as of ["nobody", "forged"] as const) {
+  for (const as of visitors) {
     const sent = await upload("x.png", as);
     assert.match(sent.headers.get("location") ?? "", /\/admin\/login$/, as);
     const { status, location } = await site.get("/admin/photos", as);

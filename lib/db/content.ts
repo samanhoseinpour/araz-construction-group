@@ -275,13 +275,14 @@ export async function getVersion(
 /** Everything visitors may see. The order is fixed so that an unchanged site
  * reads back unchanged. */
 export async function readPublished(): Promise<{
-  pages: { path: string; mark: string; record: unknown }[];
+  pages: { id: string; path: string; mark: string; record: unknown }[];
   forwards: Record<string, string>;
 }> {
   const db = getDb();
   const [pages, moved] = await db.batch([
     db
       .select({
+        id: contentDocs.id,
         path: sql<string>`${contentDocs.key}`,
         mark: markOf(contentDocs.publishedAt),
         record: contentDocs.published,

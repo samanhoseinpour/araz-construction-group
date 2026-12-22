@@ -190,7 +190,7 @@ function linksAt({ def, value }: Spot): string[] {
 }
 
 /** The address on this site a link goes to, or null when it leads elsewhere. */
-function pageAt(href: string): string | null {
+export function pageAt(href: string): string | null {
   const target = cleanLink(href)?.split(/[?#]/)[0];
   return target && (target === "/" || isAddress(target)) ? target : null;
 }

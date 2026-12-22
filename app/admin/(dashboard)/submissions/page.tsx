@@ -14,11 +14,10 @@ import {
   inboxCursorSchema,
   inboxFilterSchema,
   rangeSchema,
+  searchSchema,
 } from "@/lib/validation";
 
 export const metadata: Metadata = { title: "Submissions" };
-
-const CONTROL_CHARS = /[\u0000-\u001F\u007F]/g;
 
 // Every field carries .catch: a hand-edited URL degrades to defaults or page
 // one, never a 400 or a throw. The export route composes the same primitives
@@ -26,11 +25,7 @@ const CONTROL_CHARS = /[\u0000-\u001F\u007F]/g;
 const searchParamsSchema = z.object({
   status: firstParam(inboxFilterSchema).catch("all"),
   range: firstParam(rangeSchema).catch("all"),
-  q: firstParam(
-    z.string().transform(
-      (value) => value.replace(CONTROL_CHARS, "").trim().slice(0, 200) || undefined,
-    ),
-  ).catch(undefined),
+  q: firstParam(searchSchema).catch(undefined),
   before: firstParam(inboxCursorSchema).optional().catch(undefined),
   after: firstParam(inboxCursorSchema).optional().catch(undefined),
 });

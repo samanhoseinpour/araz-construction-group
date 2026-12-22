@@ -2,7 +2,11 @@ import assert from "node:assert/strict";
 import { readdirSync } from "node:fs";
 import { test } from "node:test";
 
-import { addressProblem, suggestAddress } from "./address";
+import {
+  addressProblem,
+  suggestAddress,
+  tidyAddress,
+} from "./address";
 
 const at = { taken: ["/areas/irvine"], divisions: ["energy-infrastructure"] };
 
@@ -58,4 +62,14 @@ test("a very long title still gives a usable address", () => {
   const service = { ...at, division: "energy-infrastructure" };
   const path = suggestAddress(title, "service", service);
   assert.equal(addressProblem(path, service), null, path);
+});
+
+test("tidies an address the way people type it", () => {
+  for (const [typed, tidy] of [
+    ["Areas / Irvine CA", "/areas/irvine-ca"],
+    ["/areas//Señal Hill/", "/areas/senal-hill"],
+    ["/areas/irvine-ca", "/areas/irvine-ca"],
+    [" ", "/"],
+  ])
+    assert.equal(tidyAddress(typed), tidy);
 });

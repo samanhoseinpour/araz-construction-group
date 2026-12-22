@@ -79,6 +79,16 @@ export const inboxCursorSchema = z
     return { ts, id };
   });
 
+const CONTROL_CHARS = /[\u0000-\u001F\u007F]/g;
+
+/** A search typed into an admin list; undefined when nothing is left of it. */
+export const searchSchema = z
+  .string()
+  .transform(
+    (value) =>
+      value.replace(CONTROL_CHARS, "").trim().slice(0, 200) || undefined,
+  );
+
 /** Next hands back string[] for a duplicated query key; take the first. */
 export function firstParam<T extends z.ZodTypeAny>(schema: T) {
   return z.preprocess(

@@ -2,6 +2,7 @@
 
 import {
   CircleAlert,
+  Files,
   Images,
   Inbox,
   LayoutDashboard,
@@ -52,6 +53,7 @@ const PaletteContext = createContext<{ setOpen: (open: boolean) => void }>({
 const NAV_ICONS: Record<string, typeof Inbox> = {
   "/admin": LayoutDashboard,
   "/admin/submissions": Inbox,
+  "/admin/pages": Files,
   "/admin/photos": Images,
   "/admin/settings": Settings,
 };

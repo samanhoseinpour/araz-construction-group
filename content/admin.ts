@@ -14,7 +14,10 @@ export const adminNav = {
     },
     {
       label: "Website",
-      items: [{ label: "Photos", href: "/admin/photos" }],
+      items: [
+        { label: "Pages", href: "/admin/pages" },
+        { label: "Photos", href: "/admin/photos" },
+      ],
     },
     {
       label: "Account",
@@ -362,8 +365,105 @@ export const adminAddress = {
   noDivision: "There is no division at that address, so nothing can sit below it.",
 } as const;
 
+/** The Pages list, its dialogs and the New page form. */
 export const adminPages = {
   untitled: "Untitled page",
+  title: "Pages",
+  lead: "Nobody sees a page until you publish it. The pages the site started with, such as Home and About, join this list later.",
+  tabsLabel: "Show pages by status",
+  tabs: {
+    all: "All",
+    live: "Live",
+    drafts: "Drafts",
+    deleted: "Deleted",
+  },
+  search: {
+    label: "Search pages",
+    submit: "Search",
+    clear: "Clear search",
+  },
+  empty: {
+    all: "No pages yet. Start with New page.",
+    filtered: "No pages match this view.",
+  },
+  status: {
+    draft: "Draft",
+    live: "Live",
+    changed: "Live, unpublished changes",
+    deleted: "Deleted",
+  },
+  changed: "changed",
+  by: "by",
+  edit: "Edit",
+  view: "View",
+  more: "More for",
+  copy: "Copy",
+  offline: "Take offline",
+  del: "Delete",
+  restore: "Restore",
+  offlineConfirm: {
+    title: "Take this page offline?",
+    body: "Visitors can no longer open it. It stays here as a draft that you can publish again.",
+    confirm: "Take offline",
+  },
+  deleteConfirm: {
+    title: "Delete this page?",
+    body: "It moves to the Deleted tab, where you can restore it. If it is live, it goes offline too.",
+    confirm: "Delete page",
+  },
+  cancel: "Cancel",
+  working: "Working on it…",
+  linkedFrom: "These live pages link to it. Their links will stop working unless you send visitors somewhere else:",
+  forward: {
+    label: "Send visitors to",
+    hint: "Optional. Anyone who opens the old address lands on this page instead.",
+    problem:
+      "Choose a page that is live on this site, or leave this empty.",
+  },
+  restored: "Restored. It is a draft again.",
+  slow: "Done. Visitors may still see the old page for a few minutes.",
+  error: "That didn't work. Try again.",
+  new: {
+    title: "New page",
+    start: {
+      label: "What do you want to start with?",
+      options: {
+        blank: "Blank page",
+        service: "Service page",
+        city: "City page",
+        copy: "Copy of a page",
+      },
+    },
+    hints: {
+      blank: "A heading and a text. You add the rest.",
+      service: "One service under a division, with empty sections ready to fill.",
+      city: "One city or area you work in, with empty sections ready to fill.",
+      copy: "The same sections, words and photos as a page you already made.",
+    },
+    division: {
+      label: "Division",
+      placeholder: "Choose a division",
+      problem: "Choose the division this service belongs to.",
+    },
+    copyFrom: {
+      label: "Page to copy",
+      placeholder: "Choose a page",
+      problem: "Choose the page to copy.",
+    },
+    copySuffix: "(copy)",
+    name: {
+      label: "Title",
+      hint: "The large heading at the top of the page.",
+      problem: "Give the page a title.",
+    },
+    path: {
+      label: "Address",
+      hint: "It follows the title until you change it.",
+    },
+    submit: "Create page",
+    submitting: "Creating the page…",
+    error: "That didn't work. Try again.",
+  },
 } as const;
 
 /** The Photos page. The page editor shows the uploader's words too. */

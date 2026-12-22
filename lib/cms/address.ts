@@ -71,6 +71,12 @@ export function slugOf(text: string, max: number): string {
     .replace(/^-+|-+$/g, "");
 }
 
+/** What someone typed, as an address: "Areas/Irvine CA" is /areas/irvine-ca. */
+export function tidyAddress(typed: string): string {
+  const parts = typed.split("/").map((part) => slugOf(part, MAX_ADDRESS));
+  return `/${parts.filter(Boolean).join("/")}`;
+}
+
 export function suggestAddress(
   title: string,
   start: PageStart,

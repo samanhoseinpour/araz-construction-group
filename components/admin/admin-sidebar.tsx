@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  Files,
   Images,
   Inbox,
   LayoutDashboard,
@@ -41,6 +42,7 @@ import { authClient } from "@/lib/auth-client";
 const NAV_ICONS: Record<string, typeof Inbox> = {
   "/admin": LayoutDashboard,
   "/admin/submissions": Inbox,
+  "/admin/pages": Files,
   "/admin/photos": Images,
   "/admin/settings": Settings,
 };
