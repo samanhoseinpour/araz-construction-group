@@ -7,6 +7,7 @@ import { adminPages } from "@/content/admin";
 import { startPage } from "@/content/page-starters";
 import { requireAdmin } from "@/lib/admin-guard";
 import { addressProblem, type PageStart } from "@/lib/cms/address";
+import type { SaveResult } from "@/lib/cms/autosave";
 import { getCheckContext } from "@/lib/cms/check-context";
 import { CONTENT_TAG } from "@/lib/cms/reader";
 import {
@@ -14,6 +15,7 @@ import {
   linksIn,
   pageAt,
   pageTitle,
+  parseDraft,
   readRecord,
 } from "@/lib/cms/record";
 import { sectionDefs } from "@/lib/cms/sections";
@@ -22,6 +24,7 @@ import {
   getDoc,
   readPublished,
   restoreDoc,
+  saveDraft,
   takeOffline,
 } from "@/lib/db/content";
 import { uuidSchema } from "@/lib/validation";
@@ -84,6 +87,34 @@ export async function createPage(
   const id = await createDoc({ record, by: user.name });
   revalidatePath("/admin/pages");
   return { id };
+}
+
+/** Saves the draft, unless another window did since revision `rev`. */
+export async function savePage(
+  id: string,
+  rev: number,
+  record: unknown,
+): Promise<SaveResult> {
+  const { user } = await requireAdmin();
+  const own = uuidSchema.parse(id);
+  const draft = parseDraft(record);
+  if (!draft) return { ok: false, reason: "invalid" };
+  // No revalidatePath: it would send the whole editor back with every save.
+  const saved = await saveDraft({
+    id: own,
+    rev: z.number().int().parse(rev),
+    record: draft,
+    by: user.name,
+  });
+  if (saved !== null) return { ok: true, rev: saved };
+  const doc = await getDoc(own);
+  if (!doc || doc.deletedAt) return { ok: false, reason: "deleted" };
+  return {
+    ok: false,
+    reason: "changed",
+    rev: doc.draftRev,
+    by: doc.updatedBy,
+  };
 }
 
 /** The live pages with a link to this one, to warn before it goes away. */

@@ -12,6 +12,7 @@ import { Label } from "@/components/ui/label";
 import { PasswordInput } from "@/components/admin/password-input";
 import { adminLogin } from "@/content/admin";
 import { authClient } from "@/lib/auth-client";
+import { takePlace } from "@/lib/cms/return-to";
 import { emailSchema } from "@/lib/validation";
 
 // No length floor at sign-in: the server rejects wrong passwords regardless,
@@ -48,7 +49,7 @@ export function LoginForm() {
         if (!available || cancelled) return;
         void authClient.signIn.passkey(
           { autoFill: true },
-          { onSuccess: () => router.push("/admin/submissions") },
+          { onSuccess: () => router.push(takePlace("/admin/submissions")) },
         );
       },
     );
@@ -77,7 +78,7 @@ export function LoginForm() {
       setError("credentials");
       return;
     }
-    router.push("/admin/submissions");
+    router.push(takePlace("/admin/submissions"));
   }
 
   async function handlePasskey() {
@@ -87,7 +88,7 @@ export function LoginForm() {
       setError("passkey");
       return;
     }
-    router.push("/admin/submissions");
+    router.push(takePlace("/admin/submissions"));
   }
 
   return (

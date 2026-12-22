@@ -34,6 +34,15 @@ export function removeItem<T extends Item>(items: T[], id: string): T[] {
   return items.filter((item) => item.id !== id);
 }
 
+/** Two blocks called "Text" become "Text 1" and "Text 2". */
+export function numbered(names: readonly string[]): string[] {
+  return names.map((name, i) => {
+    const same = (list: readonly string[]) =>
+      list.filter((other) => other === name).length;
+    return same(names) > 1 ? `${name} ${same(names.slice(0, i + 1))}` : name;
+  });
+}
+
 function withNewIds(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(withNewIds);
   if (typeof value !== "object" || value === null) return value;

@@ -1,7 +1,13 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { duplicateItem, moveItem, newId, removeItem } from "./edit";
+import {
+  duplicateItem,
+  moveItem,
+  newId,
+  numbered,
+  removeItem,
+} from "./edit";
 
 const list = (...ids: string[]) => ids.map((id) => ({ id }));
 const ids = (items: { id: string }[]) => items.map(({ id }) => id);
@@ -37,4 +43,12 @@ test("ids are short and never repeat", () => {
   const made = Array.from({ length: 2000 }, newId);
   assert.ok(made.every((id) => /^[a-z0-9]{8}$/.test(id)));
   assert.equal(new Set(made).size, 2000);
+});
+
+test("only a name that comes back gets a number", () => {
+  assert.deepEqual(numbered(["Text", "Photo", "Text"]), [
+    "Text 1",
+    "Photo",
+    "Text 2",
+  ]);
 });

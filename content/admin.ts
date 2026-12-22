@@ -466,6 +466,109 @@ export const adminPages = {
   },
 } as const;
 
+/** The page editor. Names of sections and fields are in lib/cms/sections.ts. */
+export const adminEditor = {
+  back: "Pages",
+  status: {
+    saved: "Draft saved",
+    saving: "Saving",
+    retrying: "Not saved, trying again",
+    changed: "Not saved",
+    invalid: "Not saved",
+    deleted: "Not saved",
+  },
+  changed: {
+    by: "saved this page in another window.",
+    hint: "What you typed here isn't saved yet. Using your version replaces the other one. Loading the other one drops what you typed.",
+    mine: "Use my version",
+    theirs: "Load the other version",
+  },
+  invalid:
+    "The page may have become too long to save. Undo your last change and it saves again.",
+  deleted:
+    "This page was deleted in another window. Restore it in the Pages list, then change something here to save it.",
+  preview: "Preview",
+  frame: { title: "Preview of the draft", desktop: "Desktop", phone: "Phone" },
+  tabs: {
+    label: "What to edit",
+    sections: "Sections",
+    page: "Page settings",
+  },
+  section: {
+    add: "Add section",
+    addLead: "The new section goes below the one you have open.",
+    unknown: "Section from a newer version",
+    hidden: "Hidden",
+    hide: "Hide",
+    show: "Show",
+  },
+  item: {
+    move: "Move",
+    up: "up",
+    down: "down",
+    duplicate: "Duplicate",
+    remove: "Remove",
+    add: "Add",
+    to: "to",
+  },
+  removeConfirm: {
+    title: "Remove",
+    body: "What is in it goes too. There is no undo.",
+    confirm: "Remove",
+    cancel: "Cancel",
+  },
+  anchor: {
+    label: "Jump link name",
+    hint: "Lets a link open the page at this section. With the name team, the link ends in #team.",
+  },
+  field: {
+    optional: "Optional",
+    full: "This field is full.",
+    paragraphs: "Press Enter to start a new paragraph.",
+  },
+  link: {
+    words: "Words people click",
+    href: "Where it goes",
+    hint: "Choose a page of this site, or type a web address, an email address or a phone number.",
+  },
+  text: {
+    bold: "Bold",
+    italic: "Italic",
+    link: "Link",
+    heading: "Heading",
+    list: "List",
+    sample: "text",
+    addLink: "Add link",
+  },
+  photo: {
+    choose: "Choose photo",
+    change: "Change photo",
+    remove: "Remove photo",
+    description: "What the photo shows",
+    side: "Part to keep in view",
+    sides: {
+      center: "Center",
+      top: "Top",
+      bottom: "Bottom",
+      left: "Left",
+      right: "Right",
+    },
+    dialog: "Choose a photo",
+  },
+  page: {
+    title: "Title for Google",
+    titleHint: "It follows the main heading until you change it here.",
+    path: "Address",
+    pathHint:
+      "If you change the address of a live page, the old one sends visitors to the new one.",
+    description: "Description for Google",
+    descriptionHint:
+      "A sentence or two about this page. Google often shows it under the title.",
+    noindex: "Hide from Google",
+    noindexHint: "The page still opens for anyone who has its address.",
+  },
+} as const;
+
 /** The Photos page. The page editor shows the uploader's words too. */
 export const adminPhotos = {
   title: "Photos",

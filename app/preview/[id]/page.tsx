@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
+import { PreviewBridge } from "@/components/admin/editor/preview-bridge";
 import { PageSections } from "@/components/sections/page-sections";
 import { SiteChrome } from "@/components/site/site-chrome";
 import { requireAdmin } from "@/lib/admin-guard";
@@ -33,6 +34,7 @@ export default async function PreviewPage({
   return (
     <SiteChrome smooth={false}>
       <PageSections record={fillForPreview(readRecord(doc.draft))} preview />
+      <PreviewBridge rev={doc.draftRev} />
     </SiteChrome>
   );
 }

@@ -172,7 +172,7 @@ export function Thumbnail({
   photo,
   className,
 }: {
-  photo: LibraryPhoto;
+  photo: Pick<LibraryPhoto, "src" | "alt">;
   className?: string;
 }) {
   return (

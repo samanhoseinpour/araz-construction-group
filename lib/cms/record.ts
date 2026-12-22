@@ -3,6 +3,7 @@ import { z } from "zod";
 import { adminProblems } from "@/content/admin";
 
 import { type AddressContext, addressProblem, isAddress } from "./address";
+import { numbered } from "./edit";
 import {
   emptyProps,
   type Field,
@@ -131,6 +132,24 @@ export function pageTitle({ sections, seo }: PageRecord): string {
   return title.trim() || seo.title;
 }
 
+/** New sections. Google's title follows the main heading while both are equal. */
+export function withSections(
+  record: PageRecord,
+  sections: Section[],
+): PageRecord {
+  const title = (list: Section[]) =>
+    (list[0].props as SectionProps<"heading">).title;
+  const { seo } = record;
+  return {
+    ...record,
+    sections,
+    seo:
+      seo.title === title(record.sections)
+        ? { ...seo, title: title(sections) }
+        : seo,
+  };
+}
+
 /** Sections a visitor gets to see, without types from a later release. */
 export function shownSections({ sections }: PageRecord): Section[] {
   return sections.filter(
@@ -159,16 +178,43 @@ function* spots(
           `${field}.${i}.`,
           `${within}${def.one} ${i + 1}, `,
         );
-    if (def.kind === "blocks")
-      for (const [i, { type, props }] of (value as Placed[]).entries())
+    if (def.kind === "blocks") {
+      const blocks = value as Placed[];
+      const names = numbered(
+        blocks.map(({ type }) => def.of[type]?.label ?? type),
+      );
+      for (const [i, { type, props }] of blocks.entries())
         if (Object.hasOwn(def.of, type))
           yield* spots(
             def.of[type].fields,
             props,
             `${field}.${i}.`,
-            `${within}${def.label}, ${def.of[type].label}, `,
+            `${within}${def.label}, ${names[i]}, `,
           );
+    }
   }
+}
+
+/** The start of what is written in something, to tell it from its neighbours. */
+export function firstWords(fields: Fields, props: Props): string {
+  for (const { field, def, value } of spots(fields, props)) {
+    if (field === "eyebrow") continue; // says little on its own
+    const text =
+      def.kind === "photo"
+        ? (value as { alt: string } | null)?.alt
+        : def.kind === "link"
+          ? (value as { label: string }).label
+          : "max" in def && typeof value === "string"
+            ? value
+            : "";
+    const words = (text ?? "")
+      .replace(/\[([^\]]*)\]\([^)\n]*\)/g, "$1")
+      .replace(/^\s*(#+|-)\s+|\*\*/gm, "")
+      .replace(/\s+/g, " ")
+      .trim();
+    if (words) return words.slice(0, 80);
+  }
+  return "";
 }
 
 const shownSpots = (section: Section) =>

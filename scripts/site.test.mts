@@ -142,7 +142,7 @@ before(async () => {
       await publish(
         page("/services/energy-infrastructure/ev-charging", "EV charging"),
       );
-      await publish(everySection("/check/full", 3));
+      ids["/check/full"] = await publish(everySection("/check/full", 3));
       await publish(everySection("/check/one", 1));
       await publish(typedPage());
       for (const path of ["/areas/temp", "/areas/temp2"])
@@ -169,7 +169,7 @@ before(async () => {
       Object.assign(linking.sections[2].props, {
         link: { label: "Go", href: "/areas/temp#top" },
       });
-      await publish(linking);
+      ids["/areas/links"] = await publish(linking);
       const secret = page("/areas/secret", "Secret");
       await createDoc({ record: secret, by: "Test Editor" });
     },
@@ -355,6 +355,30 @@ function unnamedControls(html: string): string[] {
   return [...fields, ...others.map(([, tag]) => tag)];
 }
 
+/** Two buttons or fields with one name leave him, a screen reader and his
+ * browser extension guessing. Repeated ids send a label to the wrong field. */
+function repeated(html: string): string[] {
+  const text = (part: string) =>
+    part.replace(/<[^>]*>/g, "").replace(/\s+/g, " ").trim();
+  const attribute = (tag: string, name: string) =>
+    new RegExp(`\\s${name}="([^"]+)"`).exec(tag)?.[1] ?? "";
+  const labels = new Map(
+    Array.from(
+      html.matchAll(/(<label[^>]*\sfor="([^"]+)"[^>]*>)([\s\S]*?)<\/label>/g),
+      ([, , id, inner]) => [id, text(inner)],
+    ),
+  );
+  const buttons = Array.from(
+    html.matchAll(/(<button\b[^>]*>)([\s\S]*?)<\/button>/g),
+  )
+    .filter(([, tag]) => !labels.has(attribute(tag, "id")))
+    .map(([, tag, inner]) => attribute(tag, "aria-label") || text(inner));
+  const ids = Array.from(html.matchAll(/\sid="([^"]+)"/g), ([, id]) => id);
+  return [[...labels.values(), ...buttons], ids].flatMap((list) =>
+    list.filter((item, i) => list.indexOf(item) !== i),
+  );
+}
+
 const visitors = ["nobody", "forged"] as const;
 
 test("signed-out visitors reach none of the page tools", async () => {
@@ -494,6 +518,83 @@ test("every control has a name", async () => {
     const { status, html } = await site.get(path, "editor");
     assert.equal(status, 200, path);
     assert.deepEqual(unnamedControls(html), [], path);
+  }
+});
+
+const save = (id: string, rev: number, record: unknown) =>
+  site.act("savePage", `/admin/edit/${id}`, id, rev, record);
+
+test("saving refuses old windows, junk and signed-out people", async () => {
+  const record = page("/made/saving", "Saving");
+  const id = await createDoc({ record, by: "Someone Else" });
+  assert.deepEqual(await save(id, 1, record), { ok: true, rev: 2 });
+  assert.deepEqual(await save(id, 1, record), {
+    ok: false,
+    reason: "changed",
+    rev: 2,
+    by: "Test Editor",
+  });
+  for (const junk of [{ sections: [] }, null, "x"])
+    assert.deepEqual(await save(id, 2, junk), { ok: false, reason: "invalid" });
+  for (const as of visitors)
+    assert.equal(
+      await site.actSignedOut(as, "savePage", `/admin/edit/${id}`, id, 2, record),
+      "/admin/login;push",
+      as,
+    );
+  assert.equal((await getDoc(id))!.draftRev, 2);
+
+  await site.act("deletePage", "/admin/pages", id, null);
+  assert.deepEqual(await save(id, 2, record), { ok: false, reason: "deleted" });
+});
+
+test("the editor opens for admins only", async () => {
+  const id = ids["/areas/edited"];
+  const { html } = await site.get(`/admin/edit/${id}`, "editor");
+  assert.match(html, /DRAFT WORDS/);
+  assert.equal(html.match(/<h1/g)?.length, 1);
+  for (const as of visitors) {
+    const { status, html } = await site.get(`/admin/edit/${id}`, as);
+    assert.ok(!html.includes("DRAFT WORDS"), as);
+    // The skeleton is on its way before the sign-in is checked.
+    assert.ok(status === 307 || /url=\/admin\/login/.test(html), as);
+  }
+  for (const bad of ["not-an-id", randomUUID()])
+    assert.doesNotMatch(
+      (await site.get(`/admin/edit/${bad}`, "editor")).html,
+      /Add section/,
+      bad,
+    );
+});
+
+test("saving never changes the live page", async () => {
+  const id = ids["/areas/links"];
+  const { draft, draftRev } = (await getDoc(id))!;
+  const record = readRecord(draft);
+  record.seo.title = "NOT YET PUBLIC";
+  Object.assign(record.sections[0].props, { title: "NOT YET PUBLIC" });
+  assert.equal((await save(id, draftRev, record)).ok, true);
+  for (const path of ["/areas/links", "/sitemap", "/sitemap.xml", "/llms.txt"])
+    for (const visit of ["first", "second"]) {
+      const { html } = await site.get(path);
+      assert.match(html, /areas\/links/, path);
+      assert.ok(!html.includes("NOT YET PUBLIC"), `${path}, ${visit} visit`);
+    }
+});
+
+test("every form opens, and every control in it has its own name", async () => {
+  const id = ids["/check/full"];
+  const { sections } = readRecord((await getDoc(id))!.draft);
+  for (const open of ["page", ...sections.map(({ id }) => id)]) {
+    const path = `/admin/edit/${id}?section=${open}`;
+    const { status, html } = await site.get(path, "editor");
+    assert.equal(status, 200);
+    assert.ok(html.includes(`id="field-${open}-`), `${open} shows its fields`);
+    assert.deepEqual(unnamedControls(html), [], open);
+    assert.deepEqual(repeated(html), [], open);
+    const words = ["Page settings", "Preview", "Desktop", "Phone"];
+    if (open !== "page") words.push("Add section");
+    for (const word of words) assert.ok(html.includes(word), word);
   }
 });
 

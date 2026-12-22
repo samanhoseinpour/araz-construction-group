@@ -10,12 +10,14 @@ import {
   checkPage,
   type CheckContext,
   fillForPreview,
+  firstWords,
   linksIn,
   type PageRecord,
   parseDraft,
   photosIn,
   readRecord,
   splitParagraphs,
+  withSections,
 } from "./record";
 import {
   type Section,
@@ -308,4 +310,44 @@ test("a photo keeps its own blur and side", () => {
   );
   const { src } = siteImages.contactCta;
   assert.deepEqual(photoProps({ src, alt: "" }), blurProps(src));
+});
+
+test("a section is known by its first words", () => {
+  const { fields } = sectionDefs.points;
+  const words = (props: object) =>
+    firstWords(fields, { ...emptyProps(fields), ...props });
+  assert.equal(words({}), "");
+  assert.equal(
+    words({ eyebrow: "Small", heading: " ", lead: "- A **big**\n[job](/about)" }),
+    "A big job",
+  );
+  assert.equal(words({ eyebrow: "Small", photo }), "A deck");
+});
+
+test("two blocks of a kind are told apart", () => {
+  const column1 = ["b001", "b002"].map((id) => ({
+    id,
+    type: "text" as const,
+    props: { body: "" },
+  }));
+  const { problems } = checkPage(
+    page(make("c001", "columns", { column1 })),
+    context,
+  );
+  assert.deepEqual(
+    problems.map(({ message }) => message.split(":")[0]),
+    ["Column 1, Text 1, Text", "Column 1, Text 2, Text"],
+  );
+});
+
+test("Google's title follows the main heading until it has words of its own", () => {
+  const renamed = (record: PageRecord, title: string) =>
+    withSections(record, [
+      make("a001", "heading", { title }),
+      ...record.sections.slice(1),
+    ]);
+  const next = renamed(page(), "Tustin");
+  assert.equal(next.seo.title, "Tustin");
+  const own = { ...next, seo: { ...next.seo, title: "Work in Tustin" } };
+  assert.equal(renamed(own, "Orange").seo.title, "Work in Tustin");
 });
