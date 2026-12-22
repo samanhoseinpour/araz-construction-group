@@ -13,6 +13,10 @@ export const adminNav = {
       ],
     },
     {
+      label: "Website",
+      items: [{ label: "Photos", href: "/admin/photos" }],
+    },
+    {
       label: "Account",
       items: [{ label: "Settings", href: "/admin/settings" }],
     },
@@ -360,6 +364,63 @@ export const adminAddress = {
 
 export const adminPages = {
   untitled: "Untitled page",
+} as const;
+
+/** The Photos page. The page editor shows the uploader's words too. */
+export const adminPhotos = {
+  title: "Photos",
+  lead: "Add photos here, then choose them on any page. The description tells Google, and people who can't see the photo, what it shows.",
+  upload: {
+    label: "Add photos from this device",
+    hint: "You can choose several at once. Large photos are made smaller for you.",
+    progress: "Adding photo",
+    of: "of",
+    addedOne: "photo added.",
+    addedMany: "photos added.",
+    off: "Photos can't be added yet, because the photo store isn't connected.",
+  },
+  refused: {
+    heic: "this is an iPhone HEIC file that this browser can't open. Export it from Photos or Preview as a JPEG and add that.",
+    unreadable: "this can't be opened as a photo. The file may be damaged.",
+    tooDetailed:
+      "this has too much fine detail to load quickly on the site. Crop it, or choose a calmer photo.",
+    tooBig: "this file is too large to send. Save a smaller copy and add that.",
+    noStore: "the photo store isn't connected yet.",
+    signedOut: "you are signed out. Sign in again, then add this photo.",
+    failed: "this didn't go through. Check your connection and try again.",
+  },
+  search: {
+    placeholder: "Search photos by description",
+    matchOne: "photo shown",
+    matchMany: "photos shown",
+  },
+  yours: {
+    title: "Your photos",
+    empty: "No photos added yet.",
+  },
+  site: {
+    title: "Photos that came with the site",
+    lead: "You can use these on any page too. They can't be deleted.",
+  },
+  description: {
+    label: "Description",
+    save: "Save",
+    saved: "Saved.",
+    error: "That didn't save. Try again.",
+  },
+  soft: "May look soft in wide sections.",
+  usedOn: "Used on",
+  deletedPage: "(deleted)",
+  inHistory: "An earlier version of a page uses it.",
+  del: "Delete",
+  deleteConfirm: {
+    title: "Delete this photo?",
+    body: "This removes it outright. There is no undo.",
+    confirm: "Delete photo",
+    cancel: "Cancel",
+  },
+  nowInUse: "A page uses that photo now, so it was kept.",
+  error: "That didn't work. Try again.",
 } as const;
 
 /** What still keeps a page from going live. The field's name comes first. */

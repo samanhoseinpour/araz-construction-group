@@ -1,5 +1,5 @@
 import { type ChildProcess, spawn } from "node:child_process";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
@@ -59,15 +59,49 @@ export async function startTestSite({ seed }: { seed(): Promise<void> }) {
       editor: await signIn(base, admin),
     };
 
+    const request = (path: string, as: Visitor, init: RequestInit = {}) =>
+      fetch(base + path, {
+        redirect: "manual",
+        ...init,
+        headers: { ...init.headers, cookie: cookies[as] },
+      });
+
+    const actions = await actionIds();
+    /** Calls a server action on a page the way the browser does. */
+    const call = (as: Visitor, name: string, page: string, args: unknown[]) => {
+      if (!actions[name]) throw new Error(`There is no action ${name}.`);
+      return request(page, as, {
+        method: "POST",
+        headers: {
+          "next-action": actions[name],
+          accept: "text/x-component",
+          "content-type": "text/plain;charset=UTF-8",
+          origin: base,
+        },
+        body: JSON.stringify(args),
+      });
+    };
+
     return {
       base,
       mediaDir,
       stop,
+      request,
+      /** What the action answers the signed-in editor. */
+      async act(name: string, page: string, ...args: unknown[]) {
+        const response = await call("editor", name, page, args);
+        const answer = /^1:(.*)$/m.exec(await response.text())?.[1];
+        if (!answer || answer.startsWith("E"))
+          throw new Error(`${name} failed: ${response.status} ${answer}`);
+        return answer === '"$undefined"' ? undefined : JSON.parse(answer);
+      },
+      /** Where the action sends someone who isn't signed in. */
+      async actSignedOut(as: Visitor, name: string, page: string, ...args: unknown[]) {
+        const response = await call(as, name, page, args);
+        return response.headers.get("x-action-redirect");
+      },
       async get(path: string, as: Visitor = "nobody") {
-        const response = await fetch(base + path, {
-          redirect: "manual",
-          headers: { cookie: cookies[as] },
-        });
+        const response = await request(path, as);
         return {
           status: response.status,
           location: response.headers.get("location"),
@@ -104,6 +138,16 @@ async function build(env: NodeJS.ProcessEnv): Promise<void> {
   child.stderr.on("data", (chunk) => (output += chunk));
   const code = await new Promise((exit) => child.on("exit", exit));
   if (code !== 0) throw new Error(`The build failed:\n${output.slice(-4000)}`);
+}
+
+/** Next gives each action a random id per build; this finds them by name. */
+async function actionIds(): Promise<Record<string, string>> {
+  const { node } = JSON.parse(
+    await readFile(".next/server/server-reference-manifest.json", "utf8"),
+  ) as { node: Record<string, { exportedName: string }> };
+  return Object.fromEntries(
+    Object.entries(node).map(([id, { exportedName }]) => [exportedName, id]),
+  );
 }
 
 async function untilUp(base: string, server: ChildProcess): Promise<void> {

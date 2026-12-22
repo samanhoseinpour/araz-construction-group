@@ -1,6 +1,12 @@
 "use client";
 
-import { Inbox, LayoutDashboard, LogOut, Settings } from "lucide-react";
+import {
+  Images,
+  Inbox,
+  LayoutDashboard,
+  LogOut,
+  Settings,
+} from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 
@@ -35,6 +41,7 @@ import { authClient } from "@/lib/auth-client";
 const NAV_ICONS: Record<string, typeof Inbox> = {
   "/admin": LayoutDashboard,
   "/admin/submissions": Inbox,
+  "/admin/photos": Images,
   "/admin/settings": Settings,
 };
 

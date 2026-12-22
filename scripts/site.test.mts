@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 
+import sharp from "sharp";
+
 import { faqTopics } from "../content/faq";
 import { newSection, startPage } from "../content/page-starters";
 import { newId } from "../lib/cms/edit";
@@ -8,7 +10,7 @@ import { emptyValue, type Field, type Fields } from "../lib/cms/fields";
 import type { PageRecord } from "../lib/cms/record";
 import { type Section, sectionDefs } from "../lib/cms/sections";
 import { createDoc, publishDoc, saveDraft } from "../lib/db/content";
-import { startTestSite, type TestSite } from "./test-site";
+import { startTestSite, type TestSite, type Visitor } from "./test-site";
 
 let site: TestSite;
 
@@ -282,6 +284,81 @@ test("videos load nothing until someone presses play", async () => {
     /<iframe|(src|href)="[^"]*(youtube|vimeo|ytimg)/i,
   );
   assert.match(html, /aria-label="Play /);
+});
+
+/** Sends a file the way the Photos page does. */
+async function upload(name: string, as: Visitor = "editor", bytes?: Buffer) {
+  const body = new FormData();
+  const file =
+    bytes ??
+    (await sharp("public/images/services/service-single-family-house.avif")
+      .resize(900)
+      .png()
+      .toBuffer());
+  body.append("file", new Blob([new Uint8Array(file)]), name);
+  return site.request("/admin/photos/upload", as, { method: "POST", body });
+}
+
+test("photos upload, serve and stay put while a page uses them", async () => {
+  const { photo } = await (await upload("Crane at dusk.jpg")).json();
+  assert.match(photo.src, /^\/media\/crane-at-dusk-[0-9a-f]{8}\.avif$/);
+  assert.equal(photo.width, 900);
+
+  const served = await site.get(photo.src);
+  assert.equal(served.status, 200);
+  assert.equal(served.headers.get("content-type"), "image/avif");
+  assert.match(served.headers.get("cache-control")!, /immutable/);
+  const resized = `/_next/image?url=${encodeURIComponent(photo.src)}&w=640&q=75`;
+  assert.equal((await site.get(resized)).status, 200);
+  for (const file of ["x.png", "none-00000000.avif", "..%2f.env.local"])
+    assert.equal((await site.get(`/media/${file}`)).status, 404, file);
+
+  const describe = (alt: string) =>
+    site.act("describePhotoAction", "/admin/photos", photo.file, alt);
+  await describe(" A crane\0 at dusk ");
+  const library = await site.get("/admin/photos", "editor");
+  assert.match(library.html, /A crane at dusk/);
+  assert.match(library.html, /service-single-family-house/, "site photos too");
+
+  const remove = () =>
+    site.act("deletePhotoAction", "/admin/photos", photo.file);
+  const record = page("/areas/with-photo", "With photo");
+  const band = newSection("photoBand");
+  Object.assign(band.props, { photo: { src: photo.src, alt: "Crane" } });
+  record.sections.push(band);
+  await createDoc({ record, by: "Test Editor" });
+  assert.equal(await remove(), false);
+  assert.equal((await site.get(photo.src)).status, 200);
+  assert.match((await site.get("/admin/photos", "editor")).html, /With photo/);
+
+  const unused = (await (await upload("Unused.png")).json()).photo;
+  assert.equal(
+    await site.act("deletePhotoAction", "/admin/photos", unused.file),
+    true,
+  );
+  assert.equal((await site.get(unused.src)).status, 404);
+});
+
+test("a file that is no photo is refused with the reason", async () => {
+  const heic = Buffer.from("\0\0\0\x18ftypheic\0\0\0\0");
+  const answer = await (await upload("IMG_1.HEIC", "editor", heic)).json();
+  assert.deepEqual(answer, { refused: "heic" });
+});
+
+test("only a signed-in admin reaches the photos", async () => {
+  for (const as of ["nobody", "forged"] as const) {
+    const sent = await upload("x.png", as);
+    assert.match(sent.headers.get("location") ?? "", /\/admin\/login$/, as);
+    const { status, location } = await site.get("/admin/photos", as);
+    assert.equal(status, 307, as);
+    assert.match(location!, /\/admin\/login$/);
+  }
+  for (const name of ["describePhotoAction", "deletePhotoAction"])
+    assert.equal(
+      await site.actSignedOut("forged", name, "/admin/photos", "a", "x"),
+      "/admin/login;push",
+      name,
+    );
 });
 
 test("pages stay up while the database is away", async () => {
