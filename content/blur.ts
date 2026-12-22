@@ -1,7 +1,7 @@
 import "server-only";
 
 import { blurMap } from "./blur-map.generated";
-import type { BlurProps } from "./images";
+import type { BlurProps, PhotoProps, SiteImage } from "./images";
 
 /**
  * Blur-up props for any manifest src, local path or Unsplash URL. Spread onto
@@ -18,4 +18,14 @@ export function blurProps(src: string): BlurProps {
     : /images\.unsplash\.com\/(photo-[A-Za-z0-9_-]+)/.exec(src)?.[1];
   const blurDataURL = key ? blurMap[key] : undefined;
   return blurDataURL ? { placeholder: "blur", blurDataURL } : {};
+}
+
+/** blurProps for a whole photo: its own blur-up first, and its side. */
+export function photoProps({ src, blurData, side }: SiteImage): PhotoProps {
+  return {
+    ...(blurData
+      ? { placeholder: "blur", blurDataURL: blurData }
+      : blurProps(src)),
+    ...(side && { style: { objectPosition: side } }),
+  };
 }

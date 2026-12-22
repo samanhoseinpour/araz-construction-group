@@ -11,7 +11,7 @@ export function FaqList({ faqs }: { faqs: Faq[] }) {
     <div>
       {faqs.map((faq, index) => (
         <div
-          key={faq.question}
+          key={index}
           className="grid gap-4 border-t border-border py-8 lg:grid-cols-12 lg:gap-8 lg:py-10"
         >
           <div className="flex gap-6 lg:col-span-6">

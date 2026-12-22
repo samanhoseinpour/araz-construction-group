@@ -4,8 +4,8 @@ import Link from "next/link";
 import { Container } from "@/components/layout/container";
 import { Section } from "@/components/layout/section";
 import { Button } from "@/components/ui/button";
-import { blurProps } from "@/content/blur";
-import { siteImages } from "@/content/images";
+import { photoProps } from "@/content/blur";
+import { type SiteImage, siteImages } from "@/content/images";
 import type { CtaCopy } from "@/content/office";
 
 /**
@@ -19,9 +19,13 @@ import type { CtaCopy } from "@/content/office";
  * server-only blur-up spreads straight onto the image. Copy varies per page
  * via content/office.ts.
  */
-export function ContactCta({ copy }: { copy: CtaCopy }) {
-  const image = siteImages.contactCta;
-
+export function ContactCta({
+  copy,
+  image = siteImages.contactCta,
+}: {
+  copy: CtaCopy;
+  image?: SiteImage;
+}) {
   return (
     <Section size="default">
       <Container>
@@ -29,7 +33,7 @@ export function ContactCta({ copy }: { copy: CtaCopy }) {
           <Image
             src={image.src}
             alt={image.alt}
-            {...blurProps(image.src)}
+            {...photoProps(image)}
             fill
             // Contained panel, not full-bleed: past the 88rem shell the
             // photo never renders wider than the container's 80rem inner.
@@ -42,13 +46,17 @@ export function ContactCta({ copy }: { copy: CtaCopy }) {
           />
 
           <div className="relative">
-            <p className="text-eyebrow text-foreground/80">{copy.eyebrow}</p>
+            {copy.eyebrow && (
+              <p className="text-eyebrow text-foreground/80">{copy.eyebrow}</p>
+            )}
             <h2 className="mt-6 max-w-2xl text-display-2 text-balance">
               {copy.heading}
             </h2>
-            <p className="mt-6 max-w-md text-lead text-foreground/85">
-              {copy.lead}
-            </p>
+            {copy.lead && (
+              <p className="mt-6 max-w-md text-lead text-foreground/85">
+                {copy.lead}
+              </p>
+            )}
             <Button
               size="xl"
               variant="brand"

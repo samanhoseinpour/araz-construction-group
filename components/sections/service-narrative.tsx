@@ -1,6 +1,7 @@
 import Image from "next/image";
 
-import { blurProps } from "@/content/blur";
+import { photoProps } from "@/content/blur";
+import type { SiteImage } from "@/content/images";
 import type { Service } from "@/content/services";
 import { cn } from "@/lib/utils";
 
@@ -10,7 +11,13 @@ import { cn } from "@/lib/utils";
  * (one row per paragraph, paired with rowImages), its <img> for next/image,
  * and its bordered rounded-md media for rounded-3xl panels on bg-secondary.
  */
-export function ServiceNarrative({ service }: { service: Service }) {
+export function ServiceNarrative({
+  service,
+}: {
+  service: Pick<Service, "body"> & {
+    rowImages: (SiteImage | null | undefined)[];
+  };
+}) {
   return (
     <div className="flex flex-col gap-16 md:gap-24">
       {service.body.map((paragraph, index) => {
@@ -35,7 +42,7 @@ export function ServiceNarrative({ service }: { service: Service }) {
                 <Image
                   src={image.src}
                   alt={image.alt}
-                  {...blurProps(image.src)}
+                  {...photoProps(image)}
                   fill
                   sizes="(min-width: 1024px) 50vw, 100vw"
                   className="object-cover"

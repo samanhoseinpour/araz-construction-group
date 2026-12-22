@@ -6,13 +6,13 @@ import Image from "next/image";
 import { useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
-import type { BlurProps, SiteImage } from "@/content/images";
+import type { PhotoProps, SiteImage } from "@/content/images";
 import { cn } from "@/lib/utils";
 
 type GalleryLightboxProps = {
   /** Grid images with blur-ups resolved by the project-gallery shell; the
       full-screen viewer stays placeholder-free on purpose. */
-  images: (SiteImage & { blur: BlurProps })[];
+  images: (SiteImage & { blur: PhotoProps })[];
 };
 
 /**

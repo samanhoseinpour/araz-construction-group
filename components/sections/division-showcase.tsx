@@ -7,6 +7,7 @@ import { blurProps } from "@/content/blur";
 import type { SectionIntro } from "@/content/home";
 import type { SiteImage } from "@/content/images";
 import type { Service } from "@/content/services";
+import { cn } from "@/lib/utils";
 
 /**
  * Home's divisions section. The intro rail pins on lg+ while the portrait
@@ -68,7 +69,8 @@ export function DivisionShowcase({
           </Link>
         ))}
 
-        {/* Eighth tile completing the 4x2 grid for seven cards. Its photo
+        {/* Eighth tile completing the 4x2 grid for seven cards; after an even
+            number of cards it takes a half-height row of its own. Its photo
             stays blurred and dimmed to texture — the tile is a signpost, not
             a portfolio image — and the block is scoped `dark` like
             coverage-band so the mark's tokens hold over the photograph in
@@ -78,7 +80,10 @@ export function DivisionShowcase({
             accessible name stays just "All divisions". */}
         <Link
           href="/services"
-          className="dark group/arrow relative flex aspect-3/4 items-center justify-center overflow-hidden rounded-2xl bg-secondary outline-none focus-visible:ring-3 focus-visible:ring-ring/50 sm:aspect-4/5"
+          className={cn(
+            "dark group/arrow relative flex aspect-3/4 items-center justify-center overflow-hidden rounded-2xl bg-secondary outline-none focus-visible:ring-3 focus-visible:ring-ring/50 sm:aspect-4/5",
+            services.length % 2 === 0 && "sm:col-span-2 sm:aspect-16/5",
+          )}
         >
           {/* scale-105 keeps the blur's soft edge outside the crop. */}
           <Image

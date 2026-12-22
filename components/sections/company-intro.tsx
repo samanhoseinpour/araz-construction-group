@@ -1,7 +1,7 @@
 import Image from "next/image";
 
 import { ArrowLink } from "@/components/layout/arrow-link";
-import { blurProps } from "@/content/blur";
+import { photoProps } from "@/content/blur";
 import type { CompanyIntroCopy } from "@/content/home";
 import type { SiteImage } from "@/content/images";
 
@@ -25,8 +25,8 @@ export function CompanyIntro({
         <h2 className="text-eyebrow text-muted-foreground">{copy.eyebrow}</h2>
         <p className="mt-6 max-w-md text-h2 text-balance">{copy.heading}</p>
         <div className="mt-8 space-y-6">
-          {copy.paragraphs.map((paragraph) => (
-            <p key={paragraph} className="max-w-xl text-lead text-muted-foreground">
+          {copy.paragraphs.map((paragraph, i) => (
+            <p key={i} className="max-w-xl text-lead text-muted-foreground">
               {paragraph}
             </p>
           ))}
@@ -43,7 +43,7 @@ export function CompanyIntro({
           <Image
             src={images[0].src}
             alt={images[0].alt}
-            {...blurProps(images[0].src)}
+            {...photoProps(images[0])}
             fill
             sizes="(min-width: 1024px) 30vw, 50vw"
             className="object-cover"
@@ -55,7 +55,7 @@ export function CompanyIntro({
             <Image
               src={images[1].src}
               alt={images[1].alt}
-              {...blurProps(images[1].src)}
+              {...photoProps(images[1])}
               fill
               sizes="(min-width: 1024px) 30vw, 50vw"
               className="object-cover"

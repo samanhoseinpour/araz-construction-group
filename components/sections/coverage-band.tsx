@@ -2,7 +2,7 @@ import Image from "next/image";
 
 import { ArrowLink } from "@/components/layout/arrow-link";
 import { Container } from "@/components/layout/container";
-import { blurProps } from "@/content/blur";
+import { photoProps } from "@/content/blur";
 import type { SectionIntro } from "@/content/home";
 import type { SiteImage } from "@/content/images";
 
@@ -27,7 +27,7 @@ export function CoverageBand({
       <Image
         src={image.src}
         alt={image.alt}
-        {...blurProps(image.src)}
+        {...photoProps(image)}
         fill
         sizes="100vw"
         className="object-cover"
@@ -42,9 +42,11 @@ export function CoverageBand({
         <p className="mt-6 max-w-3xl text-display-2 text-balance text-foreground">
           {copy.heading}
         </p>
-        <p className="mt-8 max-w-md text-lead text-foreground/85">
-          {copy.lead}
-        </p>
+        {copy.lead && (
+          <p className="mt-8 max-w-md text-lead text-foreground/85">
+            {copy.lead}
+          </p>
+        )}
         {copy.link && (
           <div className="mt-10">
             <ArrowLink href={copy.link.href}>{copy.link.label}</ArrowLink>

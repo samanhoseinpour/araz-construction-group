@@ -18,6 +18,10 @@
 export type SiteImage = {
   src: string;
   alt: string;
+  /** Uploaded photos bring their own blur-up; the rest are in the blur map. */
+  blurData?: string;
+  /** The side that stays in view when the frame crops the photo. */
+  side?: "center" | "top" | "bottom" | "left" | "right";
 };
 
 /** Large source rendition; next/image derives the responsive sizes. */
@@ -34,6 +38,13 @@ export function unsplash(id: string, width = 2400): string {
 export type BlurProps =
   | { placeholder: "blur"; blurDataURL: string }
   | Record<string, never>;
+
+/** Blur-up plus crop, from photoProps() in content/blur.ts. */
+export type PhotoProps = {
+  placeholder?: "blur";
+  blurDataURL?: string;
+  style?: { objectPosition: string };
+};
 
 export const siteImages = {
   homeHero: {

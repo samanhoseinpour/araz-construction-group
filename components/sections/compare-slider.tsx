@@ -4,15 +4,15 @@ import { ChevronsLeftRight } from "lucide-react";
 import Image from "next/image";
 import { useRef, useState } from "react";
 
-import type { BlurProps, SiteImage } from "@/content/images";
+import type { PhotoProps, SiteImage } from "@/content/images";
 import { cn } from "@/lib/utils";
 
 type CompareSliderProps = {
   before: SiteImage;
   after: SiteImage;
   /** Resolved blur-ups from the server shell (compare-gallery). */
-  beforeBlur: BlurProps;
-  afterBlur: BlurProps;
+  beforeBlur: PhotoProps;
+  afterBlur: PhotoProps;
   sizes: string;
   label?: string;
   initial?: number;
