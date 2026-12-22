@@ -13,6 +13,10 @@ import { getSessionCookie } from "better-auth/cookies";
 const PUBLIC_ADMIN_PATHS = new Set(["/admin/login", "/admin/reset-password"]);
 
 export function proxy(request: NextRequest) {
+  // A button on a page whose sign-in has expired can't follow a redirect from
+  // here. requireAdmin(), which every action awaits first, sends one it can.
+  if (request.headers.has("next-action")) return NextResponse.next();
+
   const { pathname } = request.nextUrl;
   const hasSessionCookie = Boolean(getSessionCookie(request));
 
