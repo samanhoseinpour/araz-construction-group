@@ -128,15 +128,10 @@ export function ContactOffice({
     if (acknowledged) document.getElementById("contact-name")?.focus();
   }, [acknowledged]);
 
-  // Monotonic mount time for the server action's minimum-fill trap; set in
-  // an effect so it is unambiguously the client's clock. A send-another
-  // reset keeps the original mark on purpose — elapsed time only grows, so
-  // a second enquiry still clears the trap.
-  const mountedAt = useRef<number | null>(null);
+  // Carries the time since the page opened to the server action's
+  // minimum-fill trap. Not time since mount: a visitor back from another
+  // page finds the form already filled from the draft and may send at once.
   const paceRef = useRef<HTMLInputElement>(null);
-  useEffect(() => {
-    mountedAt.current = performance.now();
-  }, []);
 
   // Seed the fresh form once per page load: restore any unsent draft, then
   // check the chip a division CTA named in ?service=. Ref-guarded rather than
@@ -227,10 +222,8 @@ export function ContactOffice({
   }, [state]);
 
   function handleSubmit(event: React.SubmitEvent<HTMLFormElement>) {
-    if (mountedAt.current !== null && paceRef.current) {
-      paceRef.current.value = String(
-        Math.round(performance.now() - mountedAt.current),
-      );
+    if (paceRef.current) {
+      paceRef.current.value = String(Math.round(performance.now()));
     }
     const parsed = contactSchema.safeParse(
       readContactForm(new FormData(event.currentTarget)),

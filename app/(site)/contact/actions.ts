@@ -76,11 +76,11 @@ export async function submitContact(
     return SUCCESS;
   }
 
-  // Minimum-fill trap: JS sets form_ts to elapsed ms since mount, measured
-  // with performance.now() so nothing stale is baked into the statically
-  // cached page. Under three seconds is bot pace for a seven-field form.
-  // An absent or malformed value must pass — the form works without JS and
-  // a human is never rejected for a field that does not exist.
+  // Minimum-fill trap: JS sets form_ts to elapsed ms since the page opened,
+  // measured with performance.now() so nothing stale is baked into the
+  // statically cached page. Under three seconds is bot pace for a seven-field
+  // form. An absent or malformed value must pass — the form works without JS
+  // and a human is never rejected for a field that does not exist.
   const pace = String(formData.get("form_ts") ?? "");
   if (/^\d+$/.test(pace) && Number(pace) < 3_000) {
     return SUCCESS;
